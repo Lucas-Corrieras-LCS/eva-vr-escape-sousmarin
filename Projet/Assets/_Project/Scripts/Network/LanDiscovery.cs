@@ -23,11 +23,17 @@ namespace Abysses.Network
     /// </summary>
     public class LanDiscovery : MonoBehaviour
     {
-        const string Signature = "ABYSSES1";
-        const string Probe = "ABYSSES1?";
+        // v2 : l'annonce porte aussi l'empreinte de version et l'état de la partie (places, plongée commencée ou non).
+        const string Signature = "ABYSSES2";
+        const string Probe = "ABYSSES2?";
         const float Interval = 1f;
         /// <summary>Taille maximale du réseau sondé adresse par adresse (/22, 1 022 adresses).</summary>
         const int MaxScannedHosts = 1022;
+        /// <summary>
+        /// Sondes envoyées par image : les ~1 000 adresses d'un /22 sont réparties sur plusieurs images au lieu d'être
+        /// envoyées d'un coup (un millier de sendto dans la même image faisait sauter des images dans le menu, en VR).
+        /// </summary>
+        const int ScanPerFrame = 96;
 
         /// <summary>Socket principal : annonces (hôte) ou écoute des annonces (client), sur le port de découverte.</summary>
         UdpClient socket;
@@ -37,6 +43,8 @@ namespace Abysses.Network
         readonly List<IPEndPoint> scanTargets = new List<IPEndPoint>();
         byte[] announcement;
         byte[] probe;
+        ushort gamePort;
+        int scanCursor = -1;
         float nextSend;
         bool broadcasting;
         ushort port;
@@ -46,8 +54,17 @@ namespace Abysses.Network
 
         public bool IsActive => socket != null;
 
-        /// <summary>Hôte trouvé : adresse IP et port de jeu.</summary>
+        /// <summary>Hôte trouvé, compatible et qui accepte des plongeurs : adresse IP et port de jeu.</summary>
         public event Action<string, ushort> HostFound;
+
+        /// <summary>Hôte trouvé mais inutilisable : adresse, motif en français, motif en anglais.</summary>
+        public event Action<string, string, string> HostIgnored;
+
+        /// <summary>
+        /// Hôte : état de la partie glissé dans chaque annonce, « joueurs:max:ouvert » (ouvert = 1 si on peut encore rejoindre).
+        /// Fourni par le gestionnaire de connexion, relu à chaque envoi.
+        /// </summary>
+        public Func<string> SessionInfo;
 
         public void StartBroadcasting(ushort discoveryPort, ushort gamePort)
         {
@@ -57,7 +74,8 @@ namespace Abysses.Network
             {
                 AcquireMulticastLock();
                 socket = new UdpClient { EnableBroadcast = true };
-                announcement = Encoding.ASCII.GetBytes(Signature + ":" + gamePort);
+                this.gamePort = gamePort;
+                RefreshAnnouncement();
                 BuildTargets(discoveryPort);
                 broadcasting = true;
                 nextSend = 0f;
@@ -87,6 +105,7 @@ namespace Abysses.Network
                 probe = Encoding.ASCII.GetBytes(Probe);
                 BuildTargets((ushort)(discoveryPort + 1));
                 BuildScanTargets((ushort)(discoveryPort + 1));
+                scanCursor = -1;
                 nextSend = 0f;
                 Debug.Log($"[Abysses] Recherche LAN depuis {LocalAddress()} : broadcast + {scanTargets.Count} adresses sondées une à une.");
             }
@@ -117,7 +136,11 @@ namespace Abysses.Network
 
                 if (broadcasting)
                 {
-                    if (send) SendAll(socket, announcement, targets);
+                    if (send)
+                    {
+                        RefreshAnnouncement();
+                        SendAll(socket, announcement, targets);
+                    }
                     // Demandes des clients : réponse directe à l'expéditeur, sur son port d'écoute.
                     while (probeSocket != null && probeSocket.Available > 0)
                     {
@@ -132,14 +155,30 @@ namespace Abysses.Network
                 if (send)
                 {
                     SendAll(socket, probe, targets);
-                    SendAll(socket, probe, scanTargets);
+                    scanCursor = 0;
+                }
+                // Sondage adresse par adresse, étalé sur plusieurs images.
+                if (scanCursor >= 0)
+                {
+                    int end = Math.Min(scanCursor + ScanPerFrame, scanTargets.Count);
+                    for (; scanCursor < end; scanCursor++) Send(socket, probe, scanTargets[scanCursor]);
+                    if (scanCursor >= scanTargets.Count) scanCursor = -1;
                 }
                 while (socket != null && socket.Available > 0)
                 {
                     IPEndPoint sender = null;
                     byte[] data = socket.Receive(ref sender);
-                    if (TryParse(data, out ushort gamePort))
-                        HostFound?.Invoke(sender.Address.ToString(), gamePort);
+                    if (!TryParse(data, out ushort hostPort, out string version, out int players, out int max, out bool open)) continue;
+                    string address = sender.Address.ToString();
+                    if (version != NetworkVersion.Value)
+                        HostIgnored?.Invoke(address,
+                            "Partie trouvée sur " + address + ", mais avec une autre version du jeu.\nInstallez le même APK sur tous les casques.",
+                            "Game found at " + address + ", but with another version of the game.\nInstall the same APK on every headset.");
+                    else if (!open)
+                        HostIgnored?.Invoke(address,
+                            players >= max ? "La partie de " + address + " est complète (" + players + "/" + max + ")." : "La plongée de " + address + " a déjà commencé.",
+                            players >= max ? "The game at " + address + " is full (" + players + "/" + max + ")." : "The dive at " + address + " has already started.");
+                    else HostFound?.Invoke(address, hostPort);
                 }
             }
             catch (SocketException e)
@@ -292,13 +331,31 @@ namespace Abysses.Network
 #endif
         }
 
-        static bool TryParse(byte[] data, out ushort gamePort)
+        /// <summary>Annonce : « ABYSSES2:port:version:joueurs:max:ouvert ».</summary>
+        void RefreshAnnouncement()
+        {
+            string info = SessionInfo != null ? SessionInfo() : "0:4:1";
+            announcement = Encoding.ASCII.GetBytes(Signature + ":" + gamePort + ":" + NetworkVersion.Value + ":" + info);
+        }
+
+        static bool TryParse(byte[] data, out ushort gamePort, out string version, out int players, out int max, out bool open)
         {
             gamePort = 0;
+            version = string.Empty;
+            players = 0;
+            max = 4;
+            open = true;
             string message = Encoding.ASCII.GetString(data);
-            string prefix = Signature + ":";
-            return message.StartsWith(prefix, StringComparison.Ordinal)
-                && ushort.TryParse(message.Substring(prefix.Length), out gamePort);
+            string[] parts = message.Split(':');
+            if (parts.Length < 3 || parts[0] != Signature || !ushort.TryParse(parts[1], out gamePort)) return false;
+            version = parts[2];
+            if (parts.Length >= 6)
+            {
+                int.TryParse(parts[3], out players);
+                int.TryParse(parts[4], out max);
+                open = parts[5] == "1";
+            }
+            return true;
         }
 
         void OnDestroy() => Stop();

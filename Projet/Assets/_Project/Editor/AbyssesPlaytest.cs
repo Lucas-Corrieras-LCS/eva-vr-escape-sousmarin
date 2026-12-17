@@ -66,6 +66,9 @@ namespace Abysses.EditorTools
         [MenuItem("Abysses/Tests/Partie à 2 + pupitre (client Mac compilé)", priority = 81)]
         public static void RunMulti() => Launch("multi");
 
+        [MenuItem("Abysses/Tests/Connexion en ligne à 2 (client Mac compilé)", priority = 84)]
+        public static void RunOnline() => Launch("online");
+
         [MenuItem("Abysses/Tests/Compiler le client de test Mac", priority = 82)]
         public static void BuildClient()
         {
@@ -119,7 +122,7 @@ namespace Abysses.EditorTools
             savedLeaderboard = PlayerPrefs.GetString(LeaderboardKey, "");
             Application.logMessageReceived += OnLog;
             HintSystem.MessageReceived += OnHint;
-            routine = mode == "multi" ? Multi() : Solo();
+            routine = mode == "multi" ? Multi() : mode == "online" ? Online() : Solo();
             EditorApplication.update += Tick;
         }
 
@@ -224,7 +227,7 @@ namespace Abysses.EditorTools
             }
 
             var report = new StringBuilder();
-            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : "solo"));
+            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : mode == "online" ? "connexion en ligne à 2" : "solo"));
             report.AppendLine();
             report.AppendLine($"> {DateTime.Now:yyyy-MM-dd HH:mm} · Unity {Application.unityVersion} · *Abysses → Tests*. ");
             report.AppendLine("> Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.");
@@ -880,6 +883,31 @@ namespace Abysses.EditorTools
         }
 
         static NetworkPlayer PlayerIn(int quadrant) => NetworkPlayer.All.FirstOrDefault(p => p.Quadrant.Value == quadrant);
+
+        /// <summary>
+        /// En ligne (services Unity, Relay) : l'éditeur cherche une équipe et, n'en trouvant pas, crée la session ; le client Mac
+        /// la trouve par la recherche filtrée (même version, plongée pas commencée) et s'y connecte par le relais.
+        /// </summary>
+        static IEnumerator Online()
+        {
+            yield return Wait(2f);
+            DisableGamepad();
+            ConnectionManager connection = ConnectionManager.Instance;
+            connection.JoinOnline();
+            yield return Until(() => connection.State == ConnectionState.Online || connection.State == ConnectionState.Failed, 45f, "Éditeur : session en ligne obtenue");
+            Check(connection.State == ConnectionState.Online && NetworkManager.Singleton.IsHost, "Éditeur : aucune équipe en attente → il crée la session et l'héberge (Relay) — " + connection.Status.Replace("\n", " "));
+            if (connection.State != ConnectionState.Online) yield break;
+
+            Check(StartClient("client_en_ligne", "-abysses-join-online -abysses-player") != null, "Client Mac lancé (« En ligne »)");
+            yield return Until(() => NetworkPlayer.All.Count == 2, 90f, "Client Mac : équipe trouvée par la recherche, connecté par le relais");
+            yield return Until(() => (State.ReadyMask.Value & 3) == 3, 20f, "Les 2 plongeurs détectés dans leur cabine");
+            // Ancien bug : 25 s après la connexion, l'hôte et le client se coupaient eux-mêmes (« délai du relais dépassé »).
+            yield return Wait(32f);
+            Check(connection.State == ConnectionState.Online && NetworkPlayer.All.Count == 2, "Toujours connectés 30 s plus tard (plus de coupure au délai du relais)");
+            State.RequestStartRpc();
+            yield return Until(() => Phase(GamePhase.Playing, 1), 40f, "Plongée en ligne → étage 1");
+            Check(NetworkPlayer.All.Count == 2, "Les 2 plongeurs sont à l'étage 1");
+        }
 
         static IEnumerator Multi()
         {

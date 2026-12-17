@@ -40,6 +40,17 @@ namespace Abysses.Network
         /// <summary>En ligne : nombre d'essais pour obtenir la session, et délai maximal pour que Netcode se connecte au relais.</summary>
         const int OnlineAttempts = 3;
         const float OnlineConnectTimeout = 25f;
+        /// <summary>
+        /// Connexion directe (réseau local) : 10 essais d'1 s. Netcode en fait 60 par défaut, soit une minute bloqué sur
+        /// « Connexion… » sans bouton ni explication quand l'hôte est injoignable.
+        /// </summary>
+        const int DirectConnectTimeoutMs = 1000;
+        const int DirectConnectAttempts = 10;
+        /// <summary>Propriétés de session en ligne (indexées pour pouvoir filtrer la recherche).</summary>
+        const string VersionProperty = "version";
+        const string PhaseProperty = "phase";
+        const string PhaseOpen = "ouvert";
+        const string PhaseClosed = "ferme";
         const byte NoQuadrant = 255;
         /// <summary>Refus volontaires de l'hôte : seuls motifs pour lesquels un casque ne retente pas sa connexion.</summary>
         const string ReasonFull = "Partie complète / Game full";
@@ -77,6 +88,9 @@ namespace Abysses.Network
         int reconnectsLeft;
         bool reconnecting;
         float onlineDeadline;
+        string ignoredHostFrench;
+        string ignoredHostEnglish;
+        string connectingAddress;
 
         void Awake()
         {
@@ -92,7 +106,13 @@ namespace Abysses.Network
             networkManager.OnClientStopped += OnClientStopped;
             networkManager.OnClientDisconnectCallback += OnClientDisconnected;
             lanDiscovery.HostFound += OnLanHostFound;
+            lanDiscovery.HostIgnored += OnLanHostIgnored;
+            lanDiscovery.SessionInfo = LanSessionInfo;
             LocalRig.QuadrantAssigned += OnQuadrantAssigned;
+            GameStateManager.PhaseChanged += OnPhaseChanged;
+            transport.ConnectTimeoutMS = DirectConnectTimeoutMs;
+            transport.MaxConnectAttempts = DirectConnectAttempts;
+            Debug.Log("[Abysses] Version réseau : " + NetworkVersion.Value);
         }
 
         void OnDestroy()
@@ -105,8 +125,36 @@ namespace Abysses.Network
                 networkManager.OnClientStopped -= OnClientStopped;
                 networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
             }
-            if (lanDiscovery != null) lanDiscovery.HostFound -= OnLanHostFound;
+            if (lanDiscovery != null)
+            {
+                lanDiscovery.HostFound -= OnLanHostFound;
+                lanDiscovery.HostIgnored -= OnLanHostIgnored;
+            }
             LocalRig.QuadrantAssigned -= OnQuadrantAssigned;
+            GameStateManager.PhaseChanged -= OnPhaseChanged;
+        }
+
+        /// <summary>Hôte LAN : « joueurs:max:ouvert », glissé dans chaque annonce.</summary>
+        string LanSessionInfo()
+        {
+            GameStateManager state = GameStateManager.Instance;
+            int players = NetworkPlayer.All.Count;
+            bool open = players < config.MaxPlayers && (state == null || state.Phase.Value == GamePhase.Lobby);
+            return players + ":" + config.MaxPlayers + ":" + (open ? "1" : "0");
+        }
+
+        /// <summary>Hôte en ligne : la session n'apparaît plus dans la recherche une fois la plongée partie.</summary>
+        async void OnPhaseChanged(GamePhase phase)
+        {
+            if (session == null || !session.IsHost) return;
+            try
+            {
+                IHostSession host = session.AsHost();
+                host.SetProperty(PhaseProperty, new SessionProperty(phase == GamePhase.Lobby ? PhaseOpen : PhaseClosed,
+                    VisibilityPropertyOptions.Public, PropertyIndex.String2));
+                await host.SavePropertiesAsync();
+            }
+            catch (Exception e) { Debug.LogWarning("[Abysses] Mise à jour de la session en ligne : " + e.Message); }
         }
 
         void OnQuadrantAssigned(int quadrant) => lastQuadrant = quadrant;
@@ -149,9 +197,36 @@ namespace Abysses.Network
                     }
                     else
                     {
+                        // Recherche d'une équipe qui attend en surface, avec la même version du jeu ; sinon ce casque en crée une.
+                        // (Avant : un nom de session unique pour tout le monde. Une session restée ouverte par un casque
+                        // éteint, ou une autre équipe en pleine partie, bloquait tous les suivants.)
+                        // Petit délai aléatoire : deux casques qui appuient en même temps ne créent pas deux sessions.
+                        await System.Threading.Tasks.Task.Delay(UnityEngine.Random.Range(0, 1200));
+                        if (Mode != ConnectionMode.Online) return;
+                        var quickJoin = new QuickJoinOptions
+                        {
+                            CreateSession = true,
+                            Timeout = TimeSpan.FromSeconds(3),
+                            Filters = new List<FilterOption>
+                            {
+                                new FilterOption(FilterField.StringIndex1, NetworkVersion.Value, FilterOperation.Equal),
+                                new FilterOption(FilterField.StringIndex2, PhaseOpen, FilterOperation.Equal),
+                                new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater),
+                            },
+                        };
                         // Les pupitres spectateurs ne comptent pas comme plongeurs : une place de plus dans la session.
-                        var options = new SessionOptions { MaxPlayers = config.MaxPlayers + 1, IsPrivate = false }.WithRelayNetwork();
-                        session = await MultiplayerService.Instance.CreateOrJoinSessionAsync(config.SessionName, options);
+                        var options = new SessionOptions
+                        {
+                            Name = config.SessionName + "-" + UnityEngine.Random.Range(1000, 9999),
+                            MaxPlayers = config.MaxPlayers + 1,
+                            IsPrivate = false,
+                            SessionProperties = new Dictionary<string, SessionProperty>
+                            {
+                                [VersionProperty] = new SessionProperty(NetworkVersion.Value, VisibilityPropertyOptions.Public, PropertyIndex.String1),
+                                [PhaseProperty] = new SessionProperty(PhaseOpen, VisibilityPropertyOptions.Public, PropertyIndex.String2),
+                            },
+                        }.WithRelayNetwork();
+                        session = await MultiplayerService.Instance.MatchmakeSessionAsync(quickJoin, options);
                     }
                     if (Mode != ConnectionMode.Online)
                     {
@@ -160,7 +235,11 @@ namespace Abysses.Network
                         return;
                     }
                     lastSessionId = session.Id;
-                    // L'état passe à Online dans OnClientConnected, une fois Netcode réellement connecté au relais.
+                    // Les services démarrent Netcode pendant l'attente de la session : la connexion au relais est souvent
+                    // DÉJÀ établie ici (OnClientConnected est passé, état Online). Il ne faut surtout pas repasser en
+                    // « Connexion au relais… » : le délai de 25 s ci-dessous coupait alors la partie de tout le monde.
+                    if (State == ConnectionState.Online && networkManager.IsListening) return;
+                    // Sinon, l'état passera à Online dans OnClientConnected, une fois Netcode réellement connecté au relais.
                     onlineDeadline = Time.unscaledTime + OnlineConnectTimeout;
                     SetState(ConnectionState.Connecting, "Connexion au relais…", "Connecting to the relay…");
                     return;
@@ -180,13 +259,21 @@ namespace Abysses.Network
             Fail("Connexion en ligne impossible :\n" + cause + "\nEssayez le réseau local.", "Online connection failed:\n" + cause + "\nTry the local network.");
         }
 
-        /// <summary>Quitte la session des services en ligne sans attendre (ni planter si elle n'existe plus).</summary>
+        /// <summary>
+        /// Quitte la session des services en ligne sans attendre (ni planter si elle n'existe plus).
+        /// L'hôte la supprime : sinon elle resterait visible, sans relais derrière, et les casques suivants la rejoindraient
+        /// pour rien (« l'hôte ne répond pas »).
+        /// </summary>
         async void LeaveSessionQuietly()
         {
             if (session == null) return;
             ISession leaving = session;
             session = null;
-            try { await leaving.LeaveAsync(); }
+            try
+            {
+                if (leaving.IsHost) await leaving.AsHost().DeleteAsync();
+                else await leaving.LeaveAsync();
+            }
             catch (Exception e) { Debug.LogWarning("[Abysses] Sortie de session : " + e.Message); }
         }
 
@@ -208,6 +295,7 @@ namespace Abysses.Network
             Mode = ConnectionMode.LanClient;
             SetState(ConnectionState.Connecting, "Recherche d'une partie locale…", "Looking for a local game…");
             lanJoinDeadline = Time.unscaledTime + config.LanJoinTimeout;
+            ignoredHostFrench = ignoredHostEnglish = null;
             lanDiscovery.StartListening(config.LanDiscoveryPort);
             if (!lanDiscovery.IsActive) Fail("Réseau local indisponible.", "Local network unavailable.");
         }
@@ -220,6 +308,7 @@ namespace Abysses.Network
             SetState(ConnectionState.Connecting, "Connexion à " + address + "…", "Connecting to " + address + "…");
             lanJoinDeadline = Time.unscaledTime + config.LanJoinTimeout;
             lastAddress = address;
+            connectingAddress = address;
             transport.SetConnectionData(address, config.LanPort);
             PreparePayload();
             if (!networkManager.StartClient()) Fail("Connexion à " + address + " impossible.", "Could not connect to " + address + ".");
@@ -303,6 +392,7 @@ namespace Abysses.Network
         {
             if (clientId != networkManager.LocalClientId) return;
             onlineDeadline = 0f;
+            connectingAddress = null;
             StopReconnecting();
             lastMode = Mode;
             if (Spectator) SetState(ConnectionState.Online, "Pupitre connecté", "Console connected");
@@ -329,6 +419,9 @@ namespace Abysses.Network
             // Arrêt volontaire (Leave) : l'état est déjà Offline.
             if (State == ConnectionState.Offline) return;
             bool wasOnline = State == ConnectionState.Online;
+            ConnectionMode stoppedMode = Mode;
+            string unreachable = connectingAddress;
+            connectingAddress = null;
             // On sort proprement de la session en ligne (la reconnexion la rejoindra par son identifiant).
             LeaveSessionQuietly();
             Mode = ConnectionMode.None;
@@ -354,6 +447,21 @@ namespace Abysses.Network
                     return;
                 }
                 StopReconnecting();
+            }
+            if (!refused && !wasOnline && stoppedMode == ConnectionMode.LanClient && !string.IsNullOrEmpty(unreachable))
+            {
+                // Jamais connecté : l'hôte a été vu (ou son adresse tapée) mais ne répond pas sur le port de jeu.
+                SetState(ConnectionState.Failed,
+                    "L'hôte " + unreachable + " ne répond pas.\nVérifiez qu'il a bien choisi « Héberger » et qu'il est sur le même Wi-Fi\n(les Wi-Fi d'école isolent les casques : prenez un partage de connexion).",
+                    "The host " + unreachable + " is not answering.\nCheck that it pressed “Host” and is on the same Wi-Fi\n(school Wi-Fi isolates headsets: use a phone hotspot).");
+                return;
+            }
+            bool mismatch = !refused && !string.IsNullOrEmpty(reason) && reason.IndexOf("config", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (mismatch)
+            {
+                SetState(ConnectionState.Failed, "Version du jeu différente de celle de l'hôte.\nInstallez le même APK sur tous les casques.",
+                    "Game version differs from the host's.\nInstall the same APK on every headset.");
+                return;
             }
             SetState(ConnectionState.Failed, refused ? "Refusé : " + reason : "Connexion perdue.",
                 refused ? "Refused: " + reason : "Connection lost.");
@@ -395,9 +503,19 @@ namespace Abysses.Network
             lanDiscovery.Stop();
             SetState(ConnectionState.Connecting, "Partie trouvée, connexion…", "Game found, connecting…");
             lastAddress = address;
+            connectingAddress = address;
             transport.SetConnectionData(address, port);
             PreparePayload();
             if (!networkManager.StartClient()) Fail("Connexion à la partie locale impossible.", "Could not join the local game.");
+        }
+
+        void OnLanHostIgnored(string address, string french, string english)
+        {
+            if (Mode != ConnectionMode.LanClient || State != ConnectionState.Connecting) return;
+            // On continue de chercher un autre hôte ; le motif ne s'affiche que si personne d'autre n'est trouvé.
+            if (ignoredHostFrench == null) Debug.Log("[Abysses] Hôte ignoré : " + french);
+            ignoredHostFrench = french;
+            ignoredHostEnglish = english;
         }
 
         void Update()
@@ -416,6 +534,11 @@ namespace Abysses.Network
             if (Time.unscaledTime > lanJoinDeadline)
             {
                 lanDiscovery.Stop();
+                if (ignoredHostFrench != null)
+                {
+                    Fail(ignoredHostFrench, ignoredHostEnglish);
+                    return;
+                }
                 Fail("Aucune partie trouvée sur le réseau local.\nL'hôte a-t-il choisi « Héberger » ? Même Wi-Fi ? Les réseaux d'école (eduroam)\nisolent les casques : utilisez un partage de connexion.",
                     "No game found on the local network.\nDid the host press “Host”? Same Wi-Fi? School networks (eduroam)\nisolate headsets: use a phone hotspot.");
             }

@@ -24,5 +24,15 @@ namespace Abysses.UI
         void OnDisable() => Loc.Changed -= Apply;
 
         void Apply() => label.text = Loc.T(french, english);
+
+        /// <summary>Change le texte affiché (les deux langues), par exemple « Quitter » ↔ « Annuler ».</summary>
+        public void Set(string frenchText, string englishText)
+        {
+            if (french == frenchText && english == englishText) return;
+            french = frenchText;
+            english = englishText;
+            if (label == null) label = GetComponent<TMP_Text>();
+            if (label != null) Apply();
+        }
     }
 }
