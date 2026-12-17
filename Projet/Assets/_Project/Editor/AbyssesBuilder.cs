@@ -76,6 +76,7 @@ namespace Abysses.EditorTools
         {
             // Les scènes doivent être dans les Build Settings AVANT leur sauvegarde (identifiants réseau des objets placés).
             SetBuildScenes();
+            AbyssesFonts.Build();
             fx = AbyssesContent.Build();
             art = AbyssesArt.Build();
             Mats m = BuildMaterials();
@@ -99,6 +100,7 @@ namespace Abysses.EditorTools
         public static void BuildStationOnly()
         {
             SetBuildScenes();
+            AbyssesFonts.Build();
             fx = AbyssesContent.Build();
             art = AbyssesArt.Build();
             Mats m = BuildMaterials();
@@ -141,15 +143,18 @@ namespace Abysses.EditorTools
         {
             public Material Suit;
             public Material Hull, Panel, Floor, Glass, EmitCyan, EmitWarm, EmitRed, EmitPurple, Visor, SlotEmpty, StatusIdle, StatusOk, StatusError, Warning, Crate;
+            public Material FrameEnamel, FrameNav, StateTodo, StateTodoOff, StateSolved;
             public Material Key, ShaftRed, SunShaft, PlanktonHabitat, PlanktonLabo, PlanktonCoeur;
             /// <summary>Néon éteint (panne), lampe de secours ambre, halo de survol, tuyauterie, eau, créatures des hublots.</summary>
             public Material NeonOff, EmitAmber, Highlight, Pipe, Water, Fish, Leviathan, GlowBio, GlowAngler, Snow, Drop;
             // Habillage
-            public Material HullDark, Ceiling, Frame, Brass, Rubber, PipeYellow, PipeRed, PipeGrey, Hazard, Locker, Liquid, WarmBulb;
+            public Material HullDark, Ceiling, Frame, Brass, Rubber, PipeYellow, PipeRed, PipeOxide, PipeGrey, Hazard, Locker, Liquid, WarmBulb;
             // Étage 2 (laboratoires) : coque peinte claire, faïence, flaques, éclairage de paillasse froid, vapeur.
             public Material HullLab, LabTile, Puddle, EmitCold, Steam;
             public Material[] Screens = new Material[3];
             public Material[] Avatar = new Material[4];
+            /// <summary>Liseré mural à la couleur du module : repère discret (lueur faible), pour que les énigmes restent ce qui brille le plus.</summary>
+            public Material[] Trim = new Material[4];
             /// <summary>Peinture des scaphandres (casque, gants, épaulettes) : métal peint usé à la couleur du joueur, légère lueur.</summary>
             public Material[] AvatarPaint = new Material[4];
             /// <summary>Couleur seule (fusibles, anneaux).</summary>
@@ -180,6 +185,8 @@ namespace Abysses.EditorTools
                 // Jaune de sécurité industriel, un peu passé (l'ancien jaune vif faisait « jouet »).
                 PipeYellow = Lit("M_Pipe_Yellow", new Color(0.78f, 0.55f, 0.12f), 0.25f, 0.4f),
                 PipeRed = Lit("M_Pipe_Red", new Color(0.6f, 0.08f, 0.06f), 0.2f, 0.5f),
+                // Tuyauterie de coque : rouge oxyde, sombre et peu saturé. Le rouge vif reste aux boutons et aux alarmes.
+                PipeOxide = Lit("M_Pipe_Oxyde", new Color(0.34f, 0.11f, 0.08f), 0.2f, 0.4f),
                 PipeGrey = Lit("M_Pipe_Grey", new Color(0.42f, 0.45f, 0.48f), 0.65f, 0.55f),
                 Liquid = Lit("M_Liquid", new Color(0.04f, 0.2f, 0.12f), 0f, 0.9f, new Color(0.25f, 1f, 0.55f) * 0.9f),
                 WarmBulb = Lit("M_WarmBulb", new Color(0.3f, 0.2f, 0.1f), 0f, 0.6f, new Color(1f, 0.68f, 0.35f) * 3f),
@@ -200,6 +207,12 @@ namespace Abysses.EditorTools
                 StatusIdle = Lit("M_Status_Idle", Color.black, 0f, 0.5f, new Color(1f, 0.6f, 0.1f) * 2f),
                 StatusOk = Lit("M_Status_Ok", Color.black, 0f, 0.5f, new Color(0.2f, 1f, 0.35f) * 2.5f),
                 StatusError = Lit("M_Status_Error", Color.black, 0f, 0.5f, new Color(1f, 0.08f, 0.05f) * 2.5f),
+                // Familles d'appareils (voir DeviceFamily) et bandeau d'état commun (voir PuzzleStatusLight).
+                FrameEnamel = Lit("M_Cadre_Email", new Color(0.8f, 0.82f, 0.8f), 0f, 0.7f),
+                FrameNav = Lit("M_Cadre_Navigation", new Color(0.09f, 0.16f, 0.25f), 0.7f, 0.6f),
+                StateTodo = Lit("M_Etat_AFaire", new Color(0.2f, 0.02f, 0.02f), 0f, 0.5f, new Color(1f, 0.16f, 0.08f) * 1.8f),
+                StateTodoOff = Lit("M_Etat_AFaire_Eteint", new Color(0.18f, 0.03f, 0.02f), 0f, 0.5f, new Color(1f, 0.16f, 0.08f) * 0.25f),
+                StateSolved = Lit("M_Etat_Resolu", new Color(0.02f, 0.2f, 0.06f), 0f, 0.5f, new Color(0.25f, 1f, 0.4f) * 1.6f),
                 Warning = Transparent("M_ZoneWarning", new Color(0.8f, 0.05f, 0.02f, 0f), true),
                 Key = LitTex("M_Key", new Color(0.09f, 0.1f, 0.11f), 0.1f, 0.45f, art.RubberAlbedo, art.RubberNormal, 1f),
                 ShaftRed = Additive("M_Shaft_Red", "Universal Render Pipeline/Unlit", new Color(1f, 0.12f, 0.05f, 0.14f), fx.ShaftGradient),
@@ -229,6 +242,7 @@ namespace Abysses.EditorTools
             for (int i = 0; i < 4; i++)
             {
                 m.Avatar[i] = Lit("M_Avatar_Q" + i, QuadrantColors[i] * 0.6f, 0.3f, 0.6f, QuadrantColors[i]);
+                m.Trim[i] = Lit("M_Trim_Q" + i, QuadrantColors[i] * 0.35f, 0.3f, 0.6f, QuadrantColors[i] * 0.4f);
                 // Lueur faible : le coéquipier reste repérable par un hublot sombre sans devenir un aplat fluo.
                 m.AvatarPaint[i] = LitTex("M_AvatarPaint_Q" + i, QuadrantColors[i], 0.3f, 0.55f, art.WornAlbedo, art.WornNormal, 1f);
                 m.AvatarPaint[i].EnableKeyword("_EMISSION");
@@ -546,6 +560,7 @@ namespace Abysses.EditorTools
             var depth = depthGo.AddComponent<TextMeshPro>();
             depth.text = "SURFACE";
             depth.fontSize = 1.6f;
+            AbyssesFonts.Use(depth, title: false);
             depth.alignment = TextAlignmentOptions.Center;
             depth.color = new Color(0.4f, 0.95f, 1f);
             ((RectTransform)depthGo.transform).sizeDelta = new Vector2(1.1f, 0.35f);
@@ -798,7 +813,7 @@ namespace Abysses.EditorTools
         {
             Transform d = new GameObject("Habillage").transform;
             d.SetParent(t, false);
-            Material accent = m.Avatar[mod.Q];
+            Material accent = m.Trim[mod.Q];
             float s = mod.Vz; // côté du long mur extérieur
 
             // Les 4 faces intérieures : (point de départ, direction, longueur, normale vers la pièce, vitrée ?)
@@ -821,7 +836,7 @@ namespace Abysses.EditorTools
                     // Soubassement (sombre, faïence au labo) + liseré lumineux à la couleur du module (repère d'identité, guide le regard).
                     if (floor == 2) Box("Faience_" + f.name, d, mid + f.inward * 0.012f + Vector3.up * 0.43f, along, Abs(alongSize(0.86f, 0.022f)), m.LabTile, 1f);
                     else Box("Soubassement_" + f.name, d, mid + f.inward * 0.012f + Vector3.up * 0.43f, along, Abs(alongSize(0.86f, 0.022f)), m.HullDark, 2f);
-                    Box("Lisere_" + f.name, d, mid + f.inward * 0.02f + Vector3.up * 0.875f, along, Abs(alongSize(0.03f, 0.03f)), accent, 1f);
+                    Box("Lisere_" + f.name, d, mid + f.inward * 0.02f + Vector3.up * 0.87f, along, Abs(alongSize(0.016f, 0.03f)), accent, 1f);
                 }
                 // Chanfrein mur / plafond : section octogonale de coque.
                 Vector3 width = (f.inward + Vector3.up).normalized;
@@ -850,7 +865,7 @@ namespace Abysses.EditorTools
             // Tuyauteries : deux conduites sous le plafond côté voisin, deux le long du mur extérieur, avec colliers.
             Pipe(m.PipeGrey, d, mod.P(0f, 2.93f, -s * 2.2f), Vector3.right, r.width, 0.075f);
             Pipe(m.PipeYellow, d, mod.P(0f, 2.93f, -s * 2.45f), Vector3.right, r.width, 0.05f);
-            Pipe(m.PipeRed, d, mod.P(0f, 2.62f, s * (3.7f - 0.13f)), Vector3.right, r.width, 0.055f);
+            Pipe(m.PipeOxide, d, mod.P(0f, 2.62f, s * (3.7f - 0.13f)), Vector3.right, r.width, 0.055f);
             Pipe(m.PipeGrey, d, mod.P(0f, 2.48f, s * (3.7f - 0.11f)), Vector3.right, r.width, 0.04f);
             for (float x = -6.5f; x <= 6.6f; x += 2.6f)
                 Box("Collier", d, mod.P(x, 2.55f, s * (3.7f - 0.08f)), Quaternion.identity, new Vector3(0.06f, 0.26f, 0.16f), m.Frame, 1f);
@@ -1132,7 +1147,7 @@ namespace Abysses.EditorTools
             Transform root = Group("Colonne", parent, floorPosition, Quaternion.identity);
             Pipe(m.PipeGrey, root, new Vector3(-0.1f, WallHeight / 2f, 0f), Vector3.up, WallHeight, 0.07f);
             Pipe(m.PipeYellow, root, new Vector3(0.1f, WallHeight / 2f, 0.04f), Vector3.up, WallHeight, 0.045f);
-            Pipe(m.PipeRed, root, new Vector3(0.02f, WallHeight / 2f, -0.12f), Vector3.up, WallHeight, 0.035f);
+            Pipe(m.PipeOxide, root, new Vector3(0.02f, WallHeight / 2f, -0.12f), Vector3.up, WallHeight, 0.035f);
             Static(AbyssesArt.MeshObject("Vanne", root, art.Ring, new Vector3(0.1f, 1.35f, 0.16f), Quaternion.identity, new Vector3(0.22f, 0.22f, 0.03f), m.Brass));
             foreach (float y in new[] { 0.6f, 2.2f })
                 Box("Collier", root, new Vector3(0f, y, 0f), Quaternion.identity, new Vector3(0.32f, 0.05f, 0.3f), m.Frame, 1f);
@@ -1662,17 +1677,47 @@ namespace Abysses.EditorTools
         // ---------- Éléments d'énigme
 
         /// <summary>
-        /// Plaque de montage d'un dispositif mural : plaque sombre boulonnée, encadrement rayé, chemin de câbles jusqu'au plafond.
+        /// Plaque de montage d'un dispositif mural : plaque sombre boulonnée, encadrement rayé.
+        /// (Plus de gaine jusqu'au plafond : elle barrait les titres des modules et multipliait les traits verticaux.)
         /// Repère local du dispositif : +Z vers le mur, +Y vers le haut. <paramref name="height"/> = hauteur du centre du dispositif.
         /// </summary>
-        static void DeviceMount(Mats m, Transform device, Vector2 size, float height)
+        /// <summary>
+        /// Famille visuelle d'un appareil : on reconnaît le type d'énigme à son encadrement avant même de le lire.
+        /// Les bandes de danger sont réservées à l'électrique (vrai danger) ; les documents n'ont ni couleur ni bandeau d'état.
+        /// </summary>
+        enum DeviceFamily { Electric, Hydraulic, Lab, Navigation, Document }
+
+        static Material FamilyFrame(Mats m, DeviceFamily family)
+        {
+            switch (family)
+            {
+                case DeviceFamily.Hydraulic: return m.Brass;
+                case DeviceFamily.Lab: return m.FrameEnamel;
+                case DeviceFamily.Navigation: return m.FrameNav;
+                case DeviceFamily.Document: return m.Frame;
+                default: return m.Hazard;
+            }
+        }
+
+        /// <param name="objective">Énigme suivie par le bandeau d'état ; par défaut celle de l'appareil (ou de ses parents).</param>
+        static void DeviceMount(Mats m, Transform device, Vector2 size, float height, DeviceFamily family, PuzzleObjective objective = null)
         {
             Prim(PrimitiveType.Cube, "Plaque", device, new Vector3(0f, 0f, 0.03f), Quaternion.identity, new Vector3(size.x, size.y, 0.02f), m.Frame, false);
-            AbyssesArt.MeshObject("Encadrement", device, AbyssesArt.FrameMesh(size.x + 0.04f, size.y + 0.04f, 0.04f, 0.035f, 0.03f), new Vector3(0f, 0f, 0.028f), Quaternion.identity, Vector3.one, m.Hazard);
+            GameObject frame = AbyssesArt.MeshObject("Encadrement", device, AbyssesArt.FrameMesh(size.x + 0.04f, size.y + 0.04f, 0.04f, 0.035f, 0.03f), new Vector3(0f, 0f, 0.028f), Quaternion.identity, Vector3.one, FamilyFrame(m, family));
+            if (objective == null) objective = device.GetComponentInParent<PuzzleObjective>();
+            if (family != DeviceFamily.Document)
+            {
+                // Bandeau d'état sur le haut de l'encadrement : rouge qui pulse = à faire, vert = résolu.
+                GameObject bar = Prim(PrimitiveType.Cube, "Bandeau_Etat", device, new Vector3(0f, size.y / 2f + 0.02f, -0.006f), Quaternion.identity,
+                    new Vector3(Mathf.Min(size.x * 0.45f, 0.3f), 0.018f, 0.012f), m.StateTodo, false);
+                var status = bar.AddComponent<PuzzleStatusLight>();
+                if (objective != null) SetFields(status, ("objective", objective));
+                SetFields(status, ("lamp", bar.GetComponent<Renderer>()),
+                    ("todoOn", m.StateTodo), ("todoOff", m.StateTodoOff), ("solved", m.StateSolved),
+                    ("frame", frame.GetComponent<Renderer>()), ("frameSolved", m.Frame));
+            }
             foreach (Vector2 c in new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) })
                 Prim(PrimitiveType.Sphere, "Boulon", device, new Vector3(c.x * (size.x / 2f - 0.05f), c.y * (size.y / 2f - 0.05f), 0.02f), Quaternion.identity, Vector3.one * 0.03f, m.Brass, false);
-            float top = size.y / 2f, ceiling = WallHeight - 0.35f - height;
-            Prim(PrimitiveType.Cube, "Gaine", device, new Vector3(size.x / 2f - 0.09f, (top + ceiling) / 2f, 0.03f), Quaternion.identity, new Vector3(0.07f, ceiling - top, 0.04f), m.Frame, false);
         }
 
         static CodeKeypad BuildKeypad(Mats m, Transform parent, Module mod, int floor)
@@ -1687,7 +1732,7 @@ namespace Abysses.EditorTools
             Transform t = root.transform;
 
             Prim(PrimitiveType.Cube, "Panel", t, new Vector3(0f, 0f, 0.02f), Quaternion.identity, new Vector3(0.5f, 0.6f, 0.04f), m.Panel, false);
-            DeviceMount(m, t, new Vector2(0.66f, 0.8f), 1.3f);
+            DeviceMount(m, t, new Vector2(0.66f, 0.8f), 1.3f, floor == 1 ? DeviceFamily.Electric : DeviceFamily.Lab);
             var slots = new Renderer[CodeKeypad.CodeLength];
             for (int i = 0; i < slots.Length; i++)
             {
@@ -1825,7 +1870,7 @@ namespace Abysses.EditorTools
             Transform t = root.transform;
 
             Prim(PrimitiveType.Cube, "Panel", t, new Vector3(0f, 0f, 0.02f), Quaternion.identity, new Vector3(0.4f, 0.5f, 0.04f), m.Panel, false);
-            DeviceMount(m, t, new Vector2(0.56f, 0.76f), 1.2f);
+            DeviceMount(m, t, new Vector2(0.56f, 0.76f), 1.2f, DeviceFamily.Electric);
             Prim(PrimitiveType.Cylinder, "ColorRing", t, new Vector3(0f, 0f, -0.005f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.18f, 0.005f, 0.18f), m.Symbols[mod.Q], false);
             Label(t, "FUSIBLE " + SymbolNames[mod.Q], new Vector3(0f, 0.3f, -0.01f), 0.55f, null, SymbolNamesEn[mod.Q] + " FUSE");
 
@@ -1941,7 +1986,7 @@ namespace Abysses.EditorTools
 
             Prim(PrimitiveType.Cylinder, "Dial", t, new Vector3(0f, 0f, 0.015f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.52f, 0.015f, 0.52f), m.Panel, false);
             AbyssesArt.MeshObject("Cerclage", t, art.Ring, new Vector3(0f, 0f, -0.004f), Quaternion.identity, new Vector3(0.58f, 0.58f, 0.04f), m.Brass);
-            DeviceMount(m, t, new Vector2(0.76f, 0.86f), 1.5f);
+            DeviceMount(m, t, new Vector2(0.76f, 0.86f), 1.5f, DeviceFamily.Hydraulic);
             Prim(PrimitiveType.Cylinder, "Face", t, new Vector3(0f, 0f, -0.002f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.46f, 0.002f, 0.46f), m.SlotEmpty, false);
 
             var targetPivot = new GameObject("TargetPivot").transform;
@@ -2493,6 +2538,7 @@ namespace Abysses.EditorTools
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
             label.text = text;
             label.fontSize = size;
+            AbyssesFonts.Use(label);
             label.fontStyle = style;
             label.color = color;
             label.alignment = TextAlignmentOptions.Center;
@@ -2525,6 +2571,7 @@ namespace Abysses.EditorTools
             var label = labelRect.gameObject.AddComponent<TextMeshProUGUI>();
             label.text = text;
             label.fontSize = fontSize;
+            AbyssesFonts.Use(label);
             label.alignment = TextAlignmentOptions.Center;
             label.color = Color.white;
             label.textWrappingMode = TextWrappingModes.Normal;
@@ -2634,12 +2681,13 @@ namespace Abysses.EditorTools
             var light = go.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(0.45f, 0.85f, 1f);
-            light.intensity = 0.9f;
+            // Discrètes : le motif doit se deviner sur la tôle, pas dessiner un carrelage (voir CausticsFrame).
+            light.intensity = 0.45f;
             light.shadows = LightShadows.None;
             light.lightmapBakeType = LightmapBakeType.Realtime;
             light.cookie = fx.Caustics[0];
             if (!go.TryGetComponent(out UniversalAdditionalLightData data)) data = go.AddComponent<UniversalAdditionalLightData>();
-            data.lightCookieSize = new Vector2(3.5f, 3.5f);
+            data.lightCookieSize = new Vector2(4.5f, 4.5f);
             var animator = go.AddComponent<CausticsAnimator>();
             var so = new SerializedObject(animator);
             SetArray(so.FindProperty("frames"), fx.Caustics);
@@ -2823,6 +2871,9 @@ namespace Abysses.EditorTools
                 StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
         }
 
+        /// <summary>Taille minimale des étiquettes et des textes de panneau (voir <see cref="Label"/>).</summary>
+        const float MinLabelSize = 0.26f;
+
         static void Label(Transform parent, string text, Vector3 localPosition, float size, Quaternion? rotation = null, string english = null)
         {
             var go = new GameObject("Label", typeof(RectTransform));
@@ -2831,7 +2882,10 @@ namespace Abysses.EditorTools
             go.transform.localRotation = rotation ?? Quaternion.identity;
             var tmp = go.AddComponent<TextMeshPro>();
             tmp.text = text;
-            tmp.fontSize = size;
+            // Plancher de lisibilité : en dessous de 0,26 (≈ 1,8 cm de capitale), une étiquette ne se lit plus à bout de bras
+            // sur le Quest 2, surtout en police condensée. Les étiquettes sont courtes et sans retour à la ligne : on agrandit.
+            tmp.fontSize = Mathf.Max(size, MinLabelSize);
+            AbyssesFonts.Use(tmp);
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.75f, 0.92f, 1f);
             tmp.textWrappingMode = TextWrappingModes.NoWrap;

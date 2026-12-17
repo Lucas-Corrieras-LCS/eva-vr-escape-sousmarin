@@ -122,6 +122,7 @@ namespace Abysses.EditorTools
                 SceneManager.SetActiveScene(scene);
                 LightProbes.Tetrahedralize();
                 Color background = ApplyAmbience(scene);
+                FillPanels(scene);
                 foreach (GameObject root in scene.GetRootGameObjects())
                 foreach (ParticleSystem ps in root.GetComponentsInChildren<ParticleSystem>())
                     if (ps.main.playOnAwake) ps.Simulate(12f, true, true);
@@ -270,6 +271,27 @@ namespace Abysses.EditorTools
                 RenderSettings.ambientLight = so.FindProperty("surfaceAmbient").colorValue;
                 foreach (ParticleSystem ps in root.GetComponentsInChildren<ParticleSystem>())
                     if (!ps.main.playOnAwake) ps.Simulate(3f, true, true);
+            }
+        }
+
+        /// <summary>Panneaux dont le texte est écrit en jeu par leur script (OnEnable → Refresh).</summary>
+        static readonly string[] PanelScripts = { "WiringManual", "AntidoteRecipe", "AntidoteChart", "BallastRegister", "PatchStation", "CallOutPanel" };
+
+        /// <summary>
+        /// Dans l'éditeur, ces scripts ne tournent pas : manuels, fiches et registres apparaîtraient vides sur les captures.
+        /// On appelle leur Refresh une fois (hors partie, ils affichent leur texte par défaut) pour juger la typographie et la mise en page.
+        /// Rien n'est enregistré : la scène est refermée sans sauvegarde.
+        /// </summary>
+        static void FillPanels(Scene scene)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (script == null || System.Array.IndexOf(PanelScripts, script.GetType().Name) < 0) continue;
+                System.Reflection.MethodInfo refresh = script.GetType().GetMethod("Refresh",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, System.Type.EmptyTypes, null);
+                try { refresh?.Invoke(script, null); }
+                catch (System.Exception e) { Debug.LogWarning($"[Abysses] Captures : {script.GetType().Name}.Refresh a échoué ({e.InnerException?.Message ?? e.Message})"); }
             }
         }
 

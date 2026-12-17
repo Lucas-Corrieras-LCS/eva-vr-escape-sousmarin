@@ -36,7 +36,7 @@ namespace Abysses.EditorTools
                 root.transform.SetPositionAndRotation(mod.P(FloorLockWallX, 1.3f, -mod.Vz * 3.62f), mod.Facing(0f, -mod.Vz));
                 Transform t = root.transform;
                 var panel = root.AddComponent<FloorLockPanel>();
-                DeviceMount(m, t, new Vector2(0.7f, 0.9f), 1.3f);
+                DeviceMount(m, t, new Vector2(0.7f, 0.9f), 1.3f, DeviceFamily.Electric);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.62f, 0.82f, 0.06f), m.Panel, false);
                 Label(t, "VERROU DE LA CABINE", new Vector3(-0.03f, 0.36f, -0.055f), 0.34f, null, "CABIN LOCK");
                 Renderer lamp = Prim(PrimitiveType.Sphere, "Status", t, new Vector3(0.25f, 0.36f, -0.06f), Quaternion.identity, Vector3.one * 0.045f, m.StatusIdle, false).GetComponent<Renderer>();
