@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Ocean_Corail_1_1
-  m_Shader: {fileID: 4800000, guid: 1a9b26786d05c4321ab619e30cb1b466, type: 3}
+  m_Shader: {fileID: 4800000, guid: 773044c585b7f47afb8e8c5f6cfc1dcf, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -120,10 +120,10 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.95, g: 0.55, b: 0.28, a: 1}
-    - _Color: {r: 0.95, g: 0.54999995, b: 0.27999997, a: 1}
-    - _EmissionColor: {r: 0.33249998, g: 0.1925, b: 0.098, a: 0.35}
-    - _SpecColor: {r: 0, g: 0, b: 0, a: 0.8}
+    - _BaseColor: {r: 0.46, g: 0.4, b: 0.3, a: 1}
+    - _Color: {r: 0.45999992, g: 0.39999998, b: 0.29999998, a: 1}
+    - _EmissionColor: {r: 0.161, g: 0.14, b: 0.105000004, a: 0.35}
+    - _SpecColor: {r: 0, g: 0.2, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &5642397567336852669

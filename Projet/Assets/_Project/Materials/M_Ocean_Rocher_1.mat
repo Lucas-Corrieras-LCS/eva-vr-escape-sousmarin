@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Ocean_Rocher_1
-  m_Shader: {fileID: 4800000, guid: 1a9b26786d05c4321ab619e30cb1b466, type: 3}
+  m_Shader: {fileID: 4800000, guid: 773044c585b7f47afb8e8c5f6cfc1dcf, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -120,10 +120,10 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.34750003, g: 0.193, b: 0.2375, a: 1.35}
-    - _Color: {r: 0.3475, g: 0.19299996, b: 0.23749995, a: 1.35}
-    - _EmissionColor: {r: 0.0417, g: 0.02316, b: 0.028499998, a: 0.162}
-    - _SpecColor: {r: 0, g: 0, b: 0, a: 0.4}
+    - _BaseColor: {r: 0.197, g: 0.17199999, b: 0.199, a: 1.35}
+    - _Color: {r: 0.19699997, g: 0.17199996, b: 0.19899997, a: 1.35}
+    - _EmissionColor: {r: 0.02364, g: 0.020639999, b: 0.02388, a: 0.162}
+    - _SpecColor: {r: 0, g: 0.2, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &4794694460612679271

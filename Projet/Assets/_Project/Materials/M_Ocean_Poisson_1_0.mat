@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Ocean_Poisson_1_0
-  m_Shader: {fileID: 4800000, guid: 1a9b26786d05c4321ab619e30cb1b466, type: 3}
+  m_Shader: {fileID: 4800000, guid: 773044c585b7f47afb8e8c5f6cfc1dcf, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -120,10 +120,10 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.5, b: 0.12, a: 1}
-    - _Color: {r: 1, g: 0.5, b: 0.11999995, a: 1}
-    - _EmissionColor: {r: 0.35, g: 0.175, b: 0.042, a: 0.35}
-    - _SpecColor: {r: 0, g: 0, b: 0, a: 1}
+    - _BaseColor: {r: 0.62, g: 0.66, b: 0.68, a: 1}
+    - _Color: {r: 0.62, g: 0.65999997, b: 0.68, a: 1}
+    - _EmissionColor: {r: 0.217, g: 0.231, b: 0.238, a: 0.35}
+    - _SpecColor: {r: 0, g: 0.2, b: 0, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &1192567833008440063

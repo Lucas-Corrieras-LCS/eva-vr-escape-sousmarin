@@ -21,7 +21,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Ocean_Algue_1
-  m_Shader: {fileID: 4800000, guid: 1a9b26786d05c4321ab619e30cb1b466, type: 3}
+  m_Shader: {fileID: 4800000, guid: 773044c585b7f47afb8e8c5f6cfc1dcf, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -134,8 +134,8 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.22, g: 0.52, b: 0.28, a: 1}
-    - _Color: {r: 0.17999998, g: 0.41999996, b: 0.21999997, a: 1}
+    - _Color: {r: 0.21999997, g: 0.52, b: 0.27999997, a: 1}
     - _EmissionColor: {r: 0.066, g: 0.156, b: 0.08400001, a: 0.3}
-    - _SpecColor: {r: 0, g: 0, b: 0, a: 0.9}
+    - _SpecColor: {r: 0, g: 0.2, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

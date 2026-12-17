@@ -547,6 +547,35 @@ namespace Abysses.EditorTools
         }
 
         /// <summary>Étage 1 : code frappé — un rythme faux, puis le bon (coups simulés côté serveur, avec leurs pauses).</summary>
+        /// <summary>
+        /// Étage 1 : digicode à glyphes — les symboles affichés tels quels (ordre de lecture) sont refusés, la saisie selon la
+        /// règle de la plaque (d'abord les B, puis les A) ouvre. Joué par de vrais appuis sur le digicode du module 0.
+        /// </summary>
+        static IEnumerator GlyphKeypad()
+        {
+            CodeKeypad keypad = Object.FindObjectsByType<CodeKeypad>(FindObjectsSortMode.None).FirstOrDefault(k => k.name == "Keypad_Q0");
+            Check(keypad != null && keypad.Code.Value >= 0, "Digicode à glyphes : code tiré par le serveur");
+            if (keypad == null || keypad.Code.Value < 0) yield break;
+            PuzzleObjective objective = Field<PuzzleObjective>(keypad, "objective");
+            int code = keypad.Code.Value;
+            int marksB = 0;
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) if (CodeKeypad.IsMarkedB(code, i)) marksB++;
+            Check(marksB == 2 && !CodeKeypad.IsMarkedB(code, 0) | !CodeKeypad.IsMarkedB(code, 1), "Digicode : 2 marques B, l'ordre de saisie diffère de l'ordre affiché");
+            TMPro.TMP_Text[] marks = Object.FindObjectsByType<CodeDisplay>(FindObjectsSortMode.None)
+                .Where(d => Field<CodeKeypad>(d, "keypad") == keypad).SelectMany(d => Field<TMPro.TMP_Text[]>(d, "marks")).ToArray();
+            Check(marks.Length >= 4 && marks.All(t => t.text == "A" || t.text == "B"), "Digicode : marques A/B affichées sous les symboles du code");
+            if (objective.Solved.Value) yield break;
+
+            // Recopie naïve, dans l'ordre affiché : refusée.
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) keypad.Press(CodeKeypad.SymbolAt(code, i));
+            yield return Wait(0.6f);
+            Check(!objective.Solved.Value, "Digicode : symboles recopiés dans l'ordre affiché → refusé");
+            yield return Wait(1f);
+            int expected = CodeKeypad.ExpectedEntry(code);
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) keypad.Press(CodeKeypad.SymbolAt(expected, i));
+            yield return Until(() => objective.Solved.Value, 3f, "Digicode : d'abord les B, puis les A → ouvert");
+        }
+
         static IEnumerator KnockedCode()
         {
             KnockCode code = Object.FindObjectsByType<KnockCode>(FindObjectsSortMode.None).FirstOrDefault(c => c.ObjectiveOf(0).Quadrant == 0 || c.ObjectiveOf(1).Quadrant == 0);
@@ -759,6 +788,7 @@ namespace Abysses.EditorTools
 
             if (checkLostItem) yield return Wiring();
             yield return KnockedCode();
+            yield return GlyphKeypad();
 
             // Comme en vrai, le plongeur est aux leviers (hors de sa cabine) quand le courant revient.
             Transform rig = LocalRig.Instance.transform;

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace Abysses.Interaction
@@ -12,6 +13,8 @@ namespace Abysses.Interaction
         [Tooltip("Une case par symbole du code (4).")]
         [SerializeField] Renderer[] slots;
         [SerializeField] Material hiddenMaterial;
+        [Tooltip("Marque A ou B sous chaque symbole (ordre de saisie, voir CodeKeypad).")]
+        [SerializeField] TMP_Text[] marks;
 
         void OnEnable()
         {
@@ -29,6 +32,9 @@ namespace Abysses.Interaction
                 if (slots[i] == null) continue;
                 slots[i].sharedMaterial = code < 0 ? hiddenMaterial : symbols[CodeKeypad.SymbolAt(code, i)];
             }
+            if (marks == null) return;
+            for (int i = 0; i < marks.Length; i++)
+                if (marks[i] != null) marks[i].text = code < 0 ? "" : CodeKeypad.IsMarkedB(code, i) ? "B" : "A";
         }
     }
 }

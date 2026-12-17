@@ -9,9 +9,9 @@ using Abysses.Level;
 namespace Abysses.EditorTools
 {
     /// <summary>
-    /// Générateur, partie « direction artistique » : illustration sous-marine sombre, lisse et lumineuse, pensée pour le Quest 2.
-    /// - Matériaux de décor et de personnages passés sur le shader Abysses/Stylized : aplats doux (texture réduite à un
-    ///   grain), dégradé vertical, contour lumineux ; plus de normal maps ni de reflets (moins coûteux que le Lit).
+    /// Générateur, partie « direction artistique ». Depuis le 2026-12-17 : rendu réaliste (shader Abysses/Realistic,
+    /// textures complètes, normal maps, reflets des sondes) à la place de l'« illustration » à aplats et contours lumineux.
+    /// - Matériaux de décor et de personnages passés sur le shader Abysses/Realistic (voir <see cref="Stylize"/>).
     /// - Une palette sombre par étage (bleu-vert, rouge sourd, vert d'eau, violet bioluminescent) : seuls les éléments
     ///   importants brillent.
     /// - « Faux bloom » : halos additifs tournés vers le joueur autour des lampes (aucun post-traitement).
@@ -49,26 +49,36 @@ namespace Abysses.EditorTools
 
         // ------------------------------------------------------------------ Matériaux
 
-        /// <summary>Passe un matériau de décor sur le shader stylisé, avec une couleur d'aplat retravaillée.</summary>
-        /// <param name="rim">Force du contour lumineux (0 = aucun, 1 = personnages).</param>
+        const string RealisticShader = "Abysses/Realistic";
+
+        /// <summary>
+        /// Passe un matériau Lit sur le shader réaliste allégé (Abysses/Realistic) en gardant tout ce que le Lit portait :
+        /// couleur, texture, normal map, lissé, métallique, émission. (Avant : shader « illustration », aplats et contours
+        /// lumineux, jugé trop cartoon au casque.) Le paramètre <paramref name="color"/> de l'ancienne DA est ignoré.
+        /// </summary>
+        /// <param name="rim">≥ 1 : plongeurs (léger liseré pour les deviner dans le noir) ; sinon aucun.</param>
         static void Stylize(Material material, Color color, float rim = 0.3f)
         {
             if (material == null) return;
-            Shader shader = Shader.Find(StylizedShader);
+            Shader shader = Shader.Find(RealisticShader);
             if (shader == null)
             {
-                Debug.LogError("[Abysses] Shader " + StylizedShader + " introuvable.");
+                Debug.LogError("[Abysses] Shader " + RealisticShader + " introuvable.");
                 return;
             }
+            float metallic = material.HasProperty("_Metallic") ? material.GetFloat("_Metallic")
+                : material.HasProperty("_SpecColor") ? material.GetColor("_SpecColor").r : 0f;
             bool emissive = material.IsKeywordEnabled("_EMISSION");
             Color emission = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
+            Texture normal = material.HasProperty("_BumpMap") ? material.GetTexture("_BumpMap") : null;
             material.shader = shader;
-            material.SetColor("_BaseColor", color);
-            // Pas de reflets (aucun mot-clé spéculaire) : l'alpha de la couleur spéculaire dose le contour lumineux.
-            material.SetColor("_SpecColor", new Color(0f, 0f, 0f, rim));
-            material.SetTexture("_BumpMap", null);
-            foreach (string keyword in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_SPECULAR_SETUP", "_SPECULAR_COLOR", "_SPECGLOSSMAP" })
+            float smoothness = material.HasProperty("_Smoothness") ? material.GetFloat("_Smoothness") : 0.4f;
+            // Données du shader réaliste : r = métallique, g = lissé, a = liseré (plongeurs seulement).
+            material.SetColor("_SpecColor", new Color(metallic, smoothness, 0f, rim >= 1f ? 0.6f : 0f));
+            foreach (string keyword in new[] { "_METALLICSPECGLOSSMAP", "_SPECULAR_SETUP", "_SPECULAR_COLOR", "_SPECGLOSSMAP" })
                 material.DisableKeyword(keyword);
+            if (normal != null) material.EnableKeyword("_NORMALMAP");
+            else material.DisableKeyword("_NORMALMAP");
             if (emissive)
             {
                 material.EnableKeyword("_EMISSION");
@@ -152,7 +162,7 @@ namespace Abysses.EditorTools
             p.FindPropertyRelative("rimPower").floatValue = palette.rimPower;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            GlowHalos(root, floorIndex);
+            // Halos « faux bloom » retirés : des quads tournés vers la tête qui « nagent » en stéréo et faisaient dessin animé.
             // Les rayons intérieurs sous les hublots faisaient de grands triangles plats vus de biais : retirés.
             // La lumière qui tombe dans l'eau est désormais dehors (voir OceanLife).
         }

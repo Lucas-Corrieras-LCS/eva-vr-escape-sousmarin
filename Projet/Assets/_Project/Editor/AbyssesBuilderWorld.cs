@@ -293,9 +293,9 @@ namespace Abysses.EditorTools
         /// <summary>Applique du mur du fond : ambre et forte en secours, chaude et discrète une fois le courant rétabli.</summary>
         static void EmergencyLight(Light light, bool powered)
         {
-            light.color = powered ? new Color(1f, 0.72f, 0.45f) : new Color(1f, 0.55f, 0.2f);
-            light.intensity = powered ? 1.6f : 2.8f;
-            light.range = powered ? 4f : 7f;
+            light.color = powered ? new Color(1f, 0.72f, 0.45f) : new Color(1f, 0.62f, 0.32f);
+            light.intensity = powered ? 1.6f : 3.4f;
+            light.range = powered ? 4f : 8f;
         }
 
         /// <summary>

@@ -177,7 +177,8 @@ namespace Abysses.EditorTools
                 Suit = LitTex("M_Suit", new Color(0.34f, 0.36f, 0.38f), 0f, 0.4f, art.RubberAlbedo, art.RubberNormal, 1f),
                 Rubber = LitTex("M_Rubber", new Color(0.045f, 0.045f, 0.05f), 0f, 0.3f, art.RubberAlbedo, art.RubberNormal, 1f),
                 // Peinture unie : ces matériaux habillent de longues pièces (conduites, potences) où une texture s'étirerait.
-                PipeYellow = Lit("M_Pipe_Yellow", new Color(0.95f, 0.68f, 0.1f), 0.2f, 0.45f),
+                // Jaune de sécurité industriel, un peu passé (l'ancien jaune vif faisait « jouet »).
+                PipeYellow = Lit("M_Pipe_Yellow", new Color(0.78f, 0.55f, 0.12f), 0.25f, 0.4f),
                 PipeRed = Lit("M_Pipe_Red", new Color(0.6f, 0.08f, 0.06f), 0.2f, 0.5f),
                 PipeGrey = Lit("M_Pipe_Grey", new Color(0.42f, 0.45f, 0.48f), 0.65f, 0.55f),
                 Liquid = Lit("M_Liquid", new Color(0.04f, 0.2f, 0.12f), 0f, 0.9f, new Color(0.25f, 1f, 0.55f) * 0.9f),
@@ -659,7 +660,11 @@ namespace Abysses.EditorTools
             string path = SceneDir + "/" + name + ".unity";
             // Direction artistique : palette, halos et rayons de chaque étage (voir AbyssesBuilderStyle).
             int floorIndex = System.Array.IndexOf(FloorScenes, name);
-            if (floorIndex >= 0) StyleFloor(scene, floorIndex);
+            if (floorIndex >= 0)
+            {
+                DressDetails(scene, floorIndex);
+                StyleFloor(scene, floorIndex);
+            }
             EditorSceneManager.SaveScene(scene, path);
 
             // Un objet réseau créé par script n'a pas d'identifiant (GlobalObjectIdHash = 0) tant que la scène
@@ -1339,12 +1344,17 @@ namespace Abysses.EditorTools
         static void BuildFloor1(Mats m)
         {
             Scene scene = NewFloorScene(1, out Transform root);
-            FloorEnvironment(root, new Color(0.02f, 0.09f, 0.11f), 0.05f, new Color(0.06f, 0.12f, 0.14f), fx.AmbienceHabitat);
+            // Ambiance froide relevée : sans les caustiques, elle fait le contrepoint bleu de l'éclairage de secours ambré
+            // (et un écran LCD de Quest rend mal les scènes très sombres).
+            FloorEnvironment(root, new Color(0.03f, 0.1f, 0.13f), 0.045f, new Color(0.11f, 0.19f, 0.23f), fx.AmbienceHabitat);
 
             Module[] modules = BuildModules(m, root, Shell.Standard, new Color(0.55f, 0.88f, 1f), 6f, m.EmitCyan, 1);
             foreach (Module mod in modules)
                 Plankton(root, mod, m.PlanktonHabitat, new Color(0.55f, 0.95f, 1f), new Color(0.85f, 1f, 0.95f));
-            BuildCaustics(root);
+            // Caustiques retirées (2026-12-17) : dans un habitat pressurisé il n'y en a pas, et ce motif animé à 10 images/s sur tout
+            // le sol et les murs donnait la nausée au casque (effet de mouvement), en plus de coûter une lumière temps réel par pixel.
+            // BuildCaustics(root);
+            OceanGlowLights(root, modules, new Color(0.4f, 0.72f, 0.9f), 2.2f, 6.5f);
             OceanView(m, root, modules, 1);
             StationLife(m, root, modules, 1);
 
@@ -1702,6 +1712,14 @@ namespace Abysses.EditorTools
             }
 
             Label(t, "DIGICODE", new Vector3(0f, 0.36f, -0.01f), 0.6f, null, "KEYPAD");
+            // Règle de saisie (l'autre moitié de l'énigme : les marques A/B sont chez le coéquipier).
+            TextMeshPro rule = Text(t, "Regle_Saisie", new Vector3(0f, -0.262f, -0.012f), Quaternion.identity, new Vector2(0.46f, 0.07f), 0.3f, new Color(1f, 0.82f, 0.35f), true);
+            rule.text = "ORDRE : D'ABORD LES B, PUIS LES A";
+            rule.fontStyle = FontStyles.Bold;
+            rule.enableAutoSizing = true;
+            rule.fontSizeMin = 0.12f;
+            rule.fontSizeMax = 0.3f;
+            SetFields(rule.gameObject.AddComponent<LocalizedText>(), ("french", rule.text), ("english", "ORDER: THE B'S FIRST, THEN THE A'S"));
 
             var so = new SerializedObject(keypad);
             so.FindProperty("objective").objectReferenceValue = objective;
@@ -1731,11 +1749,19 @@ namespace Abysses.EditorTools
             Static(Prim(PrimitiveType.Cube, "Backing", t, new Vector3(0f, 0f, 0.02f), Quaternion.identity, new Vector3(step * 4f + 0.1f, size + 0.2f, 0.04f), m.Panel, false));
             Static(AbyssesArt.MeshObject("Cadre", t, AbyssesArt.FrameMesh(step * 4f + 0.2f, size + 0.3f, 0.05f, 0.05f, 0.06f), new Vector3(0f, 0f, 0.01f), Quaternion.identity, Vector3.one, m.Frame));
             var slots = new Renderer[CodeKeypad.CodeLength];
+            var marks = new TMP_Text[CodeKeypad.CodeLength];
+            var markRenderers = new Renderer[CodeKeypad.CodeLength];
             for (int i = 0; i < slots.Length; i++)
             {
                 var slotPosition = new Vector3((i - 1.5f) * step, -0.02f, -0.005f);
                 Prim(PrimitiveType.Cube, "SymbolBack" + i, t, slotPosition, Quaternion.identity, new Vector3(size, size, 0.01f), m.SlotEmpty, false);
                 slots[i] = Prim(PrimitiveType.Quad, "Symbol" + i, t, slotPosition + new Vector3(0f, 0f, -0.0065f), Quaternion.identity, new Vector3(size * 0.88f, size * 0.88f, 1f), m.SlotEmpty, false).GetComponent<Renderer>();
+                // Marque A / B sous le symbole (ordre de saisie : la règle est sur le digicode, chez le coéquipier).
+                TextMeshPro mark = Text(t, "Marque" + i, new Vector3(slotPosition.x, -0.02f - size / 2f - 0.04f, -0.012f), Quaternion.identity,
+                    new Vector2(size, 0.07f), large ? 0.7f : 0.42f, new Color(1f, 0.82f, 0.35f), false);
+                mark.fontStyle = FontStyles.Bold;
+                marks[i] = mark;
+                markRenderers[i] = mark.GetComponent<Renderer>();
             }
             Label(t, title, new Vector3(0f, size / 2f + 0.06f, -0.01f), large ? 0.9f : 0.5f, null, englishTitle);
 
@@ -1743,11 +1769,17 @@ namespace Abysses.EditorTools
             var so = new SerializedObject(display);
             so.FindProperty("keypad").objectReferenceValue = keypad;
             SetArray(so.FindProperty("slots"), slots);
+            SetArray(so.FindProperty("marks"), marks);
             so.FindProperty("hiddenMaterial").objectReferenceValue = m.SlotEmpty;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Code privé : seul le joueur du module le voit (pas de lecture par le hublot), il doit le dicter.
-            if (privateQuadrant >= 0 && !uvInk) Private(root, privateQuadrant, slots);
+            if (privateQuadrant >= 0 && !uvInk)
+            {
+                var hidden = new List<Renderer>(slots);
+                hidden.AddRange(markRenderers);
+                Private(root, privateQuadrant, hidden.ToArray());
+            }
             if (uvInk)
             {
                 var reveal = root.AddComponent<UVReveal>();
@@ -2564,6 +2596,33 @@ namespace Abysses.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.maxParticleSize = 0.02f;
+        }
+
+        /// <summary>
+        /// Lueur bleutée de l'océan près de chaque hublot extérieur : lumières bakées (aucun coût en jeu), allumées dans les
+        /// deux bakes de l'étage 1 (panne et courant). Contrepoint froid des appliques de secours ambrées, qui remplace la
+        /// lumière bleue que donnaient les caustiques. Dans une pièce fermée, la couleur d'ambiance ne suffit pas : le bake
+        /// n'y fait presque pas entrer la lumière « du ciel ».
+        /// </summary>
+        static void OceanGlowLights(Transform root, Module[] modules, Color color, float intensity, float range)
+        {
+            Transform group = new GameObject("LueurOcean").transform;
+            group.SetParent(root, false);
+            foreach (Module mod in modules)
+            {
+                foreach (float x in OceanWindowX)
+                {
+                    var light = new GameObject("OceanGlow").AddComponent<Light>();
+                    light.transform.SetParent(group, false);
+                    light.transform.position = mod.P(x, 1.7f, mod.Vz * 3.05f);
+                    light.type = LightType.Point;
+                    light.color = color;
+                    light.intensity = intensity;
+                    light.range = range;
+                    light.shadows = LightShadows.Soft;
+                    light.lightmapBakeType = LightmapBakeType.Baked;
+                }
+            }
         }
 
         /// <summary>Étage 1 : caustiques animées projetées par une directionnelle temps réel sans ombres (cookie).</summary>

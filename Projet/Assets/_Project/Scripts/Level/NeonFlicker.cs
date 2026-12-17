@@ -9,7 +9,7 @@ namespace Abysses.Level
         [SerializeField] Material onMaterial;
         [SerializeField] Material offMaterial;
         [SerializeField] AudioSource buzz;
-        [SerializeField] Vector2 calmRange = new Vector2(3f, 10f);
+        [SerializeField] Vector2 calmRange = new Vector2(7f, 16f);
 
         float next;
         int burst;
@@ -22,14 +22,15 @@ namespace Abysses.Level
             if (Time.time < next || neon == null) return;
             if (burst <= 0)
             {
-                // Début d'une rafale de 2 à 5 clignotements.
-                burst = Random.Range(2, 6) * 2;
+                // Début d'une rafale de 1 à 3 clignotements (plus court et plus lent qu'avant : un stroboscope à 10-30 Hz
+                // dans le champ de vision du casque fatigue et peut donner la nausée).
+                burst = Random.Range(1, 4) * 2;
                 if (buzz != null) buzz.Play();
             }
             lit = !lit;
             neon.sharedMaterial = lit ? onMaterial : offMaterial;
             burst--;
-            next = Time.time + (burst > 0 ? Random.Range(0.03f, 0.12f) : Random.Range(calmRange.x, calmRange.y));
+            next = Time.time + (burst > 0 ? Random.Range(0.09f, 0.22f) : Random.Range(calmRange.x, calmRange.y));
             if (burst == 0 && !lit)
             {
                 lit = true;

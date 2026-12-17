@@ -32,13 +32,13 @@ namespace Abysses.EditorTools
         {
             switch (floor)
             {
-                case 1: // Habitat, -200 m : encore un peu de lumière du jour, récif coloré.
+                case 1: // Habitat, -200 m : encore un peu de lumière du jour ; l'eau a déjà mangé les rouges (récif terne, bleuté).
                     return new OceanStyle
                     {
-                        waterTop = new Color(0.1f, 0.38f, 0.52f), rays = new Color(0.55f, 0.9f, 1f, 0.07f),
-                        tipA = new Color(0.3f, 0.95f, 1f), tipB = new Color(1f, 0.6f, 0.3f),
-                        coral = new[] { new Color(0.85f, 0.38f, 0.45f), new Color(0.95f, 0.55f, 0.28f), new Color(0.5f, 0.32f, 0.75f) },
-                        fish = new[] { new Color(1f, 0.5f, 0.12f), new Color(1f, 0.85f, 0.2f), new Color(0.2f, 0.55f, 1f) },
+                        waterTop = new Color(0.06f, 0.26f, 0.36f), rays = new Color(0.55f, 0.85f, 1f, 0.05f),
+                        tipA = new Color(0.45f, 0.85f, 0.9f), tipB = new Color(0.85f, 0.65f, 0.45f),
+                        coral = new[] { new Color(0.42f, 0.32f, 0.34f), new Color(0.46f, 0.4f, 0.3f), new Color(0.3f, 0.3f, 0.4f) },
+                        fish = new[] { new Color(0.62f, 0.66f, 0.68f), new Color(0.6f, 0.55f, 0.38f), new Color(0.3f, 0.42f, 0.55f) },
                         glowingFish = false, kelp = true, fishPerSchool = 11, jellies = 1, jelly = new Color(0.6f, 0.85f, 1f, 0.35f),
                     };
                 case 2: // Laboratoires, -1 500 m : eau sombre, récif terne aux pointes chaudes, poissons-lanternes.

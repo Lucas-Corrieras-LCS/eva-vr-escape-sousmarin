@@ -1,6 +1,6 @@
 # Partie de test automatique — connexion en ligne à 2
 
-> 2026-12-17 10:54 · Unity 6000.3.23f1 · *Abysses → Tests*. 
+> 2026-12-17 11:45 · Unity 6000.3.23f1 · *Abysses → Tests*. 
 > Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.
 
 - ✅ Éditeur : session en ligne obtenue
@@ -15,7 +15,7 @@
 **Console : aucune erreur.**
 
 **Journal client_en_ligne.log** : 
-  - `[Abysses] Version réseau : 13703253`
+  - `[Abysses] Version réseau : E99F795F`
   - `[Abysses] Connexion : Connecting — Connexion aux services Unity…`
   - `[Abysses] Connexion : Connecting — Recherche de l'équipe…`
   - `[Abysses] Connexion : Online — Équipe rejointe`

@@ -1,6 +1,6 @@
 # Partie de test automatique — solo
 
-> 2026-11-26 14:23 · Unity 6000.3.23f1 · *Abysses → Tests*. 
+> 2026-12-17 11:54 · Unity 6000.3.23f1 · *Abysses → Tests*. 
 > Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.
 
 - ✅ Partie solo lancée, quadrant ORANGE attribué
@@ -24,13 +24,18 @@
 - ✅ Fusible disponible pour le test d'objet perdu
 - ✅ Objet perdu (fusible passé sous le sol) revenu à sa place
 - ✅ Étage 1 : 4 tableaux de dérivation
-- ✅ Tableau : 5 fils, voyant, n° de série TO-4574
+- ✅ Tableau : 4 fils, voyant, n° de série KA-5326
 - ✅ Manuel : règles numérotées affichées
 - ✅ Tableau : un mauvais fil provoque un court-circuit
 - ✅ Tableau : nouveau tirage après le court-circuit
 - ✅ Tableau : 3 bons fils d'affilée → dérivation rétablie
 - ✅ Étage 1 : code frappé sur la cloison en place
 - ✅ Code frappé : sans partenaire, résolu d'office
+- ✅ Digicode à glyphes : code tiré par le serveur
+- ✅ Digicode : 2 marques B, l'ordre de saisie diffère de l'ordre affiché
+- ✅ Digicode : marques A/B affichées sous les symboles du code
+- ✅ Digicode : symboles recopiés dans l'ordre affiché → refusé
+- ✅ Digicode : d'abord les B, puis les A → ouvert
 - ✅ Étage 1 : « passer l'étage » (pupitre) → étage résolu
 - ✅ Étage 1 : courant rétabli (néons rallumés un par un, lightmaps échangées)
 - ✅ Pas de descente tant que le plongeur n'est pas revenu dans sa cabine
@@ -40,7 +45,7 @@
 - ✅ Étage 2 : eau qui monte dans les 4 modules
 - ✅ Étage 2 : néons défaillants
 - ✅ Étage 2 : 4 cadenas morse
-- ✅ Balise morse : code à 3 chiffres tiré (190)
+- ✅ Balise morse : code à 3 chiffres tiré (625)
 - ✅ Cadenas : un mauvais code est refusé
 - ✅ Cadenas : le code de la balise ouvre la vanne d'urgence
 - ✅ Étage 2 : 4 mélangeurs d'antidote
@@ -69,7 +74,7 @@
 - ✅ Écran de surveillance : la carte de la cale est affichée
 - ✅ Cale : la dalle DÉPART arme le parcours
 - ✅ Cale : une dalle sous tension → décharge, retour au départ
-- ✅ Cale : chemin sûr suivi (9 dalles) → vanne de purge atteinte
+- ✅ Cale : chemin sûr suivi (7 dalles) → vanne de purge atteinte
 - ✅ Étage 3 : fuite et salle des pompes tirées
 - ✅ Cloisons : le plan n'est affiché que chez un plongeur (module 0)
 - ✅ Cloisons : aucune porte ne se ferme avant l'alerte
@@ -101,7 +106,7 @@
 - ✅ Standard : 4 bonnes liaisons → circuits rétablis
 - ✅ Séquence du réacteur + remontée → fin de partie
 - ✅ Chrono de fin cohérent
-- ✅ Temps enregistré au classement : 1.  1:23  ·  1 plongeur
+- ✅ Temps enregistré au classement : 1.  1:12  ·  1 plongeur
 - ✅ « Nouvelle plongée » : retour surface, étages déchargés
 - ✅ Remontée : portes fermées pendant l'émersion
 - ✅ Remontée : on émerge à la surface, portes rouvertes
