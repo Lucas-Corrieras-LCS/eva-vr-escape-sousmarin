@@ -296,6 +296,50 @@ namespace Abysses.EditorTools
             return Field<TMP_Text>(watch, "face").text;
         }
 
+        // ------------------------------------------------------------------ Départ d'un plongeur en plein étage
+
+        /// <summary>
+        /// Départ définitif du plongeur CYAN en plein étage (casque éteint), tel que l'hôte le compense après le délai de grâce
+        /// (<c>GameStateManager.CompensateMissingPlayers</c>) : son module sort des modules actifs, ses énigmes sont résolues.
+        /// Son casque reste en réalité connecté pour la suite du test : l'étage suivant repart avec les modules occupés.
+        /// </summary>
+        static void SimulateCyanDeparture()
+        {
+            State.ActiveMask.Value &= ~(1 << 1);
+            PuzzleObjective.ServerAutoSolveInactive(State.Floor.Value, State.ActiveMask.Value);
+        }
+
+        /// <summary>Étage 1 : le rythme qu'ORANGE devait frapper s'affichait chez CYAN — le mur ne doit pas rester bloquant.</summary>
+        static void KnockAfterDeparture()
+        {
+            KnockCode knock = Object.FindObjectsByType<KnockCode>(FindObjectsSortMode.None)
+                .FirstOrDefault(k => Field<KnockWall>(k, "wall").QuadrantOf(0) == 0 || Field<KnockWall>(k, "wall").QuadrantOf(1) == 0);
+            Check(knock != null && !knock.ObjectiveOf(0).Solved.Value && !knock.ObjectiveOf(1).Solved.Value, "Mur à frapper ORANGE-CYAN encore à faire avant le départ");
+            SimulateCyanDeparture();
+            Check(knock != null && knock.ObjectiveOf(0).Solved.Value && knock.ObjectiveOf(1).Solved.Value, "Départ définitif de CYAN en plein étage 1 : le mur à frapper est résolu des deux côtés");
+        }
+
+        /// <summary>Étage 2 : l'anneau des vannes se referme sans CYAN (sa jauge ne serait plus jamais pilotée).</summary>
+        static void ValvesAfterDeparture()
+        {
+            PressureNetwork network = Object.FindFirstObjectByType<PressureNetwork>();
+            MethodInfo routeOf = typeof(PressureNetwork).GetMethod("RouteOf", BindingFlags.Instance | BindingFlags.NonPublic);
+            int Route(int quadrant) => (int)routeOf.Invoke(network, new object[] { quadrant });
+            Check(network != null && Route(0) == 1, "Vannes croisées : la vanne ORANGE pilote la jauge CYAN");
+            SimulateCyanDeparture();
+            Check(network != null && Route(0) == 0, "Départ définitif de CYAN en plein étage 2 : la vanne ORANGE pilote désormais sa propre jauge");
+        }
+
+        /// <summary>Étage 4 : la séquence du réacteur ne doit plus contenir la couleur de CYAN.</summary>
+        static void ReactorAfterDeparture()
+        {
+            ReactorSequence reactor = Object.FindFirstObjectByType<ReactorSequence>();
+            List<int> sequence = reactor != null ? Field<List<int>>(reactor, "sequence") : null;
+            Check(sequence != null && sequence.Contains(1), "Réacteur : la séquence contient la couleur CYAN");
+            SimulateCyanDeparture();
+            Check(sequence != null && sequence.Count > 0 && sequence.All(q => q == 0), "Départ définitif de CYAN en plein étage 4 : nouvelle séquence du réacteur, ORANGE seul");
+        }
+
         static IEnumerator SkipFloorAndDescend(int floor)
         {
             State.GmSkipFloorRpc();
@@ -810,7 +854,8 @@ namespace Abysses.EditorTools
             Debug.Log($"[Abysses] Test : retour en cabine, origine {rig.position}, tête {LocalRig.Instance.Head.position}, prêts {State.ReadyMask.Value}");
         }
 
-        static IEnumerator FloorsTwoAndThree()
+        /// <param name="twoDivers">Partie à 2 : on y simule aussi le départ définitif du 2e plongeur en plein étage.</param>
+        static IEnumerator FloorsTwoAndThree(bool twoDivers = false)
         {
             yield return Until(() => Phase(GamePhase.Playing, 2), 45f, "Retour en cabine → descente automatique vers l'étage 2");
             Check(WatchText().Contains("-1500"), "Montre : -1 500 m");
@@ -820,6 +865,7 @@ namespace Abysses.EditorTools
             yield return MorseLock();
             yield return Antidote();
             yield return Relay(2);
+            if (twoDivers) ValvesAfterDeparture();
             yield return SkipFloorAndDescend(2);
             yield return Until(() => Phase(GamePhase.Playing, 3), 45f, "Descente vers l'étage 3 (ballasts)");
             Check(WatchText().Contains("-2800"), "Montre : -2 800 m");
@@ -834,6 +880,7 @@ namespace Abysses.EditorTools
             Check(WatchText().Contains("-4000"), "Montre : -4 000 m");
             yield return Triangulation();
             yield return Switchboard();
+            if (twoDivers) ReactorAfterDeparture();
             State.GmSkipFloorRpc();
             yield return Until(() => State.Phase.Value == GamePhase.Finished, 6f, "Séquence du réacteur + remontée → fin de partie");
             Check(State.EndTime.Value > State.StartTime.Value, "Chrono de fin cohérent");
@@ -972,9 +1019,10 @@ namespace Abysses.EditorTools
             yield return Wait(22f);
             PuzzleObjective cyanKeypad = PuzzleObjective.Registered.FirstOrDefault(o => o.Floor == 1 && o.Quadrant == 1);
             Check(cyanKeypad != null && !cyanKeypad.Solved.Value, "Après le délai de grâce, les énigmes du module CYAN restent à faire");
+            KnockAfterDeparture();
 
             yield return SkipFloorAndDescend(1);
-            yield return FloorsTwoAndThree();
+            yield return FloorsTwoAndThree(true);
         }
     }
 }

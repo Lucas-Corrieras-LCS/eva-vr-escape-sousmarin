@@ -1,6 +1,6 @@
 # Partie de test automatique — solo
 
-> 2026-12-17 11:54 · Unity 6000.3.23f1 · *Abysses → Tests*. 
+> 2026-12-17 15:15 · Unity 6000.3.23f1 · *Abysses → Tests*. 
 > Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.
 
 - ✅ Partie solo lancée, quadrant ORANGE attribué
@@ -24,7 +24,7 @@
 - ✅ Fusible disponible pour le test d'objet perdu
 - ✅ Objet perdu (fusible passé sous le sol) revenu à sa place
 - ✅ Étage 1 : 4 tableaux de dérivation
-- ✅ Tableau : 4 fils, voyant, n° de série KA-5326
+- ✅ Tableau : 5 fils, voyant, n° de série QQ-2532
 - ✅ Manuel : règles numérotées affichées
 - ✅ Tableau : un mauvais fil provoque un court-circuit
 - ✅ Tableau : nouveau tirage après le court-circuit
@@ -45,7 +45,7 @@
 - ✅ Étage 2 : eau qui monte dans les 4 modules
 - ✅ Étage 2 : néons défaillants
 - ✅ Étage 2 : 4 cadenas morse
-- ✅ Balise morse : code à 3 chiffres tiré (625)
+- ✅ Balise morse : code à 3 chiffres tiré (120)
 - ✅ Cadenas : un mauvais code est refusé
 - ✅ Cadenas : le code de la balise ouvre la vanne d'urgence
 - ✅ Étage 2 : 4 mélangeurs d'antidote
@@ -74,7 +74,7 @@
 - ✅ Écran de surveillance : la carte de la cale est affichée
 - ✅ Cale : la dalle DÉPART arme le parcours
 - ✅ Cale : une dalle sous tension → décharge, retour au départ
-- ✅ Cale : chemin sûr suivi (7 dalles) → vanne de purge atteinte
+- ✅ Cale : chemin sûr suivi (8 dalles) → vanne de purge atteinte
 - ✅ Étage 3 : fuite et salle des pompes tirées
 - ✅ Cloisons : le plan n'est affiché que chez un plongeur (module 0)
 - ✅ Cloisons : aucune porte ne se ferme avant l'alerte

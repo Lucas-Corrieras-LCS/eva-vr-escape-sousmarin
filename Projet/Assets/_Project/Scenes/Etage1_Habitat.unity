@@ -63621,8 +63621,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8857499d8b8f4491c9ee1502ef8cec14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Abysses.UI.LocalizedText
-  french: "O\u2082 \u2014 NE PAS GRAISSER"
-  english: "O\u2082 \u2014 DO NOT GREASE"
+  french: "O2 \u2014 NE PAS GRAISSER"
+  english: "O2 \u2014 DO NOT GREASE"
 --- !u!114 &243993865
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -63643,7 +63643,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "O\u2082 \u2014 NE PAS GRAISSER"
+  m_text: "O2 \u2014 NE PAS GRAISSER"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
   m_sharedMaterial: {fileID: -9108211179229733836, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
@@ -118670,8 +118670,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8857499d8b8f4491c9ee1502ef8cec14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Abysses.UI.LocalizedText
-  french: "O\u2082 \u2014 NE PAS GRAISSER"
-  english: "O\u2082 \u2014 DO NOT GREASE"
+  french: "O2 \u2014 NE PAS GRAISSER"
+  english: "O2 \u2014 DO NOT GREASE"
 --- !u!114 &477701550
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -118692,7 +118692,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "O\u2082 \u2014 NE PAS GRAISSER"
+  m_text: "O2 \u2014 NE PAS GRAISSER"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
   m_sharedMaterial: {fileID: -9108211179229733836, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
@@ -321056,8 +321056,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8857499d8b8f4491c9ee1502ef8cec14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Abysses.UI.LocalizedText
-  french: "O\u2082 \u2014 NE PAS GRAISSER"
-  english: "O\u2082 \u2014 DO NOT GREASE"
+  french: "O2 \u2014 NE PAS GRAISSER"
+  english: "O2 \u2014 DO NOT GREASE"
 --- !u!114 &1379660781
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -321078,7 +321078,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "O\u2082 \u2014 NE PAS GRAISSER"
+  m_text: "O2 \u2014 NE PAS GRAISSER"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
   m_sharedMaterial: {fileID: -9108211179229733836, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
@@ -438758,8 +438758,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8857499d8b8f4491c9ee1502ef8cec14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Abysses.UI.LocalizedText
-  french: "O\u2082 \u2014 NE PAS GRAISSER"
-  english: "O\u2082 \u2014 DO NOT GREASE"
+  french: "O2 \u2014 NE PAS GRAISSER"
+  english: "O2 \u2014 DO NOT GREASE"
 --- !u!114 &1939655305
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -438780,7 +438780,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "O\u2082 \u2014 NE PAS GRAISSER"
+  m_text: "O2 \u2014 NE PAS GRAISSER"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}
   m_sharedMaterial: {fileID: -9108211179229733836, guid: 6f70c2919cdd64ae7b2fd6b03490fae2, type: 2}

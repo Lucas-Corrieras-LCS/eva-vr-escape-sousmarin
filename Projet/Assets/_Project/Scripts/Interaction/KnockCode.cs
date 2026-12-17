@@ -53,7 +53,7 @@ namespace Abysses.Interaction
             ReceivedB.OnValueChanged += OnIntChanged;
             foreach (PuzzleObjective objective in objectives) objective.StateChanged += OnSolved;
             GameStateManager.PhaseChanged += OnPhaseChanged;
-            GameStateManager.ModulesChanged += Refresh;
+            GameStateManager.ModulesChanged += OnModulesChanged;
             Loc.Changed += Refresh;
             Refresh();
         }
@@ -67,7 +67,7 @@ namespace Abysses.Interaction
             ReceivedB.OnValueChanged -= OnIntChanged;
             foreach (PuzzleObjective objective in objectives) objective.StateChanged -= OnSolved;
             GameStateManager.PhaseChanged -= OnPhaseChanged;
-            GameStateManager.ModulesChanged -= Refresh;
+            GameStateManager.ModulesChanged -= OnModulesChanged;
             Loc.Changed -= Refresh;
         }
 
@@ -96,15 +96,29 @@ namespace Abysses.Interaction
 
         void OnPhaseChanged(GamePhase phase)
         {
-            // Sans partenaire de l'autre côté du mur, personne ne peut frapper ni écouter : résolu d'office.
-            if (IsServer && phase == GamePhase.Playing && GameStateManager.Instance != null)
-            {
-                int active = GameStateManager.Instance.ActiveMask.Value;
-                bool both = (active & (1 << wall.QuadrantOf(0))) != 0 && (active & (1 << wall.QuadrantOf(1))) != 0;
-                if (!both)
-                    foreach (PuzzleObjective objective in objectives) objective.ServerSolve();
-            }
+            if (phase == GamePhase.Playing) SolveIfWallUnmanned();
             Refresh();
+        }
+
+        /// <summary>
+        /// Un plongeur est parti en plein étage (après le délai de grâce) : le rythme que son partenaire devait frapper
+        /// s'affichait chez lui. Avant, seul son côté était résolu et le partenaire restait bloqué devant un mur muet.
+        /// </summary>
+        void OnModulesChanged()
+        {
+            GameStateManager state = GameStateManager.Instance;
+            if (state != null && state.Phase.Value == GamePhase.Playing) SolveIfWallUnmanned();
+            Refresh();
+        }
+
+        /// <summary>Serveur : sans partenaire de l'autre côté du mur, personne ne peut frapper ni écouter — résolu d'office.</summary>
+        void SolveIfWallUnmanned()
+        {
+            if (!IsServer || GameStateManager.Instance == null) return;
+            int active = GameStateManager.Instance.ActiveMask.Value;
+            bool both = (active & (1 << wall.QuadrantOf(0))) != 0 && (active & (1 << wall.QuadrantOf(1))) != 0;
+            if (!both)
+                foreach (PuzzleObjective objective in objectives) objective.ServerSolve();
         }
 
         void OnKnock(KnockWall from, int quadrant)

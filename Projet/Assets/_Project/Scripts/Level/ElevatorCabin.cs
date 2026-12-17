@@ -38,6 +38,8 @@ namespace Abysses.Level
         [SerializeField] TMP_Text depthText;
 
         const float PresenceCheckInterval = 0.2f;
+        /// <summary>Délai avant de renvoyer un état de présence que l'hôte n'a toujours pas (le temps d'un aller-retour réseau).</summary>
+        const float ResendInterval = 1f;
         const float RumblePulseInterval = 0.5f;
 
         Vector3 leftClosed;
@@ -46,6 +48,7 @@ namespace Abysses.Level
         float doorTarget;
         bool reportedInside;
         float nextPresenceCheck;
+        float nextResend;
 
         bool descending;
         float descentStart;
@@ -188,9 +191,17 @@ namespace Abysses.Level
             Vector3 local = transform.InverseTransformPoint(rig.Head.position) - interiorCenter;
             Vector3 half = interiorSize * 0.5f;
             bool inside = Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
-            if (inside == reportedInside) return;
+            // Avant : envoi au seul changement local. Un signal perdu ou ignoré (bug du 26/11 : 2e plongeur jamais compté
+            // à bord en fin d'étage 3, descente bloquée) n'était jamais renvoyé. On compare maintenant avec ce que l'hôte
+            // a reçu, et on renvoie chaque seconde tant qu'il y a un écart.
+            bool changed = inside != reportedInside;
+            bool counted = (state.ReadyMask.Value & (1 << quadrant)) != 0;
+            if (!changed && (inside == counted || Time.unscaledTime < nextResend)) return;
             reportedInside = inside;
-            Debug.Log($"[Abysses] Cabine Q{quadrant} : plongeur {(inside ? "à bord" : "sorti")} ({phase})");
+            nextResend = Time.unscaledTime + ResendInterval;
+            Debug.Log(changed
+                ? $"[Abysses] Cabine Q{quadrant} : plongeur {(inside ? "à bord" : "sorti")} ({phase})"
+                : $"[Abysses] Cabine Q{quadrant} : l'hôte n'a pas l'état « {(inside ? "à bord" : "sorti")} », renvoi ({phase})");
             state.SetReadyRpc(quadrant, inside);
         }
 

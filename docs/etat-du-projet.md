@@ -7,6 +7,29 @@
 
 Les **3 étages se jouent de bout en bout**, de la surface jusqu'à la remontée finale, **en solo et à 2 joueurs** dans l'éditeur. Console sans erreur ; seul avertissement : les manettes *simulées* de l'éditeur ne savent pas vibrer (sans conséquence sur le Quest).
 
+## Mise à jour du 2026-12-17 (après-midi) — audit, branche `fix/audit-robustesse`
+
+Partie de `feat/audit-visuel-p0` (passe visuelle de Jeremy, elle-même basée sur `feat/realisme-reseau-enigmes`).
+
+### Vérifié sur la passe de Jeremy
+- Play Mode sans erreur : solo 113/113, 2 + pupitre 86/86 ; shaders `Abysses/Beam`, `Realistic`, `Stylized` compatibles stéréo instanciée (Quest).
+- Seul défaut trouvé : « O₂ » de la signalétique affiché « O□ » (glyphe absent de Barlow Condensed et de la police de secours).
+
+### Corrigé
+| Problème | Effet avant | Correction |
+|---|---|---|
+| Plongeur qui part pour de bon en plein étage (après 30 s de grâce) | Étage 1 : le rythme à frapper s'affichait chez l'absent ; étage 2 : sa jauge n'était plus pilotée ; étage 4 : sa couleur restait dans la séquence du réacteur → étage bloqué sans pupitre MJ | Les énigmes se recalculent sur `ModulesChanged` (mur résolu, anneau des vannes refermé, nouvelle séquence, créature du sonar replacée sur une case univoque) |
+| Étage qui ne se charge pas | Phase figée en descente, relance MJ refusée → redémarrer chaque casque | Retour à la surface |
+| Présence en cabine (bug du 26/11) | Un signal « à bord » perdu n'était jamais renvoyé → descente bloquée | Renvoi chaque seconde tant que l'hôte n'a pas le bon état |
+| « O₂ » | Carré à la place du 2, 12 avertissements par partie | « O2 » |
+
+### Tests
+Solo 113/113 · 2 + pupitre **92/92** (6 nouveaux contrôles de départ en plein étage) · ergonomie 505/505 · en ligne non concluant : l'hôte n'atteint pas le serveur Relay sur le Wi-Fi actuel (à refaire sur un partage de connexion).
+
+### Reste ouvert
+- À 2 joueurs sur des modules non voisins, le mur à frapper et la balance sont résolus d'office (partie plus courte) : prévenir ou réattribuer les modules (à décider).
+- FPS de la passe réaliste + lumières de Jeremy jamais mesurés au casque.
+
 ## Mise à jour du 2026-12-17 — branche `feat/realisme-reseau-enigmes`
 
 Demande : visuels moins « dessin animé », plus propres et réalistes, moins de nausée et de lag ; rejoindre facilement en

@@ -1,6 +1,6 @@
 # Partie de test automatique — 2 plongeurs + pupitre
 
-> 2026-12-17 11:43 · Unity 6000.3.23f1 · *Abysses → Tests*. 
+> 2026-12-17 15:12 · Unity 6000.3.23f1 · *Abysses → Tests*. 
 > Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.
 
 - ✅ Hôte réseau local lancé (plongeur ORANGE)
@@ -17,6 +17,8 @@
 - ✅ 2e plongeur déconnecté (coupure Wi-Fi simulée)
 - ✅ Reconnexion automatique : retour dans le module CYAN
 - ✅ Après le délai de grâce, les énigmes du module CYAN restent à faire
+- ✅ Mur à frapper ORANGE-CYAN encore à faire avant le départ
+- ✅ Départ définitif de CYAN en plein étage 1 : le mur à frapper est résolu des deux côtés
 - ✅ Étage 1 : « passer l'étage » (pupitre) → étage résolu
 - ✅ Étage 1 quitté (phase : FloorSolved, étage 1)
 - ✅ Retour en cabine → descente automatique vers l'étage 2
@@ -25,7 +27,7 @@
 - ✅ Étage 2 : eau qui monte dans les 4 modules
 - ✅ Étage 2 : néons défaillants
 - ✅ Étage 2 : 4 cadenas morse
-- ✅ Balise morse : code à 3 chiffres tiré (757)
+- ✅ Balise morse : code à 3 chiffres tiré (131)
 - ✅ Cadenas : un mauvais code est refusé
 - ✅ Cadenas : le code de la balise ouvre la vanne d'urgence
 - ✅ Étage 2 : 4 mélangeurs d'antidote
@@ -39,6 +41,8 @@
 - ✅ Relais à plusieurs : le symbole s'affiche chez un autre que la cible
 - ✅ Relais : un mauvais symbole est refusé, la manche recommence
 - ✅ Relais : 3 manches réussies → énigme résolue
+- ✅ Vannes croisées : la vanne ORANGE pilote la jauge CYAN
+- ✅ Départ définitif de CYAN en plein étage 2 : la vanne ORANGE pilote désormais sa propre jauge
 - ✅ Étage 2 : « passer l'étage » (pupitre) → étage résolu
 - ✅ Étage 2 quitté (phase : FloorSolved, étage 2)
 - ✅ Descente vers l'étage 3 (ballasts)
@@ -54,7 +58,7 @@
 - ✅ Écran de surveillance : la carte de la cale est affichée
 - ✅ Cale : la dalle DÉPART arme le parcours
 - ✅ Cale : une dalle sous tension → décharge, retour au départ
-- ✅ Cale : chemin sûr suivi (8 dalles) → vanne de purge atteinte
+- ✅ Cale : chemin sûr suivi (6 dalles) → vanne de purge atteinte
 - ✅ Étage 3 : fuite et salle des pompes tirées
 - ✅ Cloisons : le plan n'est affiché que chez un plongeur (module 1)
 - ✅ Cloisons : aucune porte ne se ferme avant l'alerte
@@ -65,9 +69,9 @@
 - ✅ Contrepoids : registre de lest affiché
 - ✅ Contrepoids : le plateau pèse les lests posés dessus (5 kg)
 - ✅ Contrepoids : charge fausse, pas d'équilibre
-- ✅ Contrepoids : combinaison de lests trouvée pour 8 kg
-- ✅ Contrepoids : combinaison de lests trouvée pour 12 kg
-- ✅ Contrepoids : chaque plateau à sa charge (dont 8 kg ici) → ballasts équilibrés
+- ✅ Contrepoids : combinaison de lests trouvée pour 6 kg
+- ✅ Contrepoids : combinaison de lests trouvée pour 14 kg
+- ✅ Contrepoids : chaque plateau à sa charge (dont 6 kg ici) → ballasts équilibrés
 - ✅ Étage 3 : verrou de la cabine en place
 - ✅ Pupitre : 2 énigme(s) des autres plongeurs résolue(s) par le maître du jeu
 - ✅ Étage 3 : tous les fragments du code révélés
@@ -81,11 +85,13 @@
 - ✅ Léviathan : position tirée au début de l'étage
 - ✅ Sonar : la distance du module s'affiche
 - ✅ Léviathan : un tir à côté est raté
-- ✅ Léviathan : leurre tiré en E1 → touché
+- ✅ Léviathan : leurre tiré en D4 → touché
 - ✅ Étage 4 : standard des circuits en place
 - ✅ Standard : le tableau est chez l'opérateur (module 1)
 - ✅ Standard : un câblage faux est refusé, tout se débranche
 - ✅ Standard : 4 bonnes liaisons → circuits rétablis
+- ✅ Réacteur : la séquence contient la couleur CYAN
+- ✅ Départ définitif de CYAN en plein étage 4 : nouvelle séquence du réacteur, ORANGE seul
 - ✅ Séquence du réacteur + remontée → fin de partie
 - ✅ Chrono de fin cohérent
 - ✅ Temps enregistré au classement : 1.  1:12  ·  1 plongeur
@@ -93,18 +99,18 @@
 **Console : aucune erreur.**
 
 **Journal client_plongeur.log** : 
-  - `[Abysses] Version réseau : E99F795F`
+  - `[Abysses] Version réseau : 8715354C`
   - `[Abysses] Connexion : Connecting — Recherche d'une partie locale…`
-  - `[Abysses] Recherche LAN depuis 192.0.0.2 : broadcast + 1021 adresses sondées une à une.`
+  - `[Abysses] Recherche LAN depuis 10.136.6.37 : broadcast + 1021 adresses sondées une à une.`
   - `[Abysses] Connexion : Connecting — Partie trouvée, connexion…`
   - `[Abysses] Connexion : Online — Équipe rejointe`
   - `[Abysses] Cabine Q1 : plongeur à bord (Lobby)`
   - `[Abysses] Connexion : Failed — Connexion perdue — reconnexion…`
-  - `[Abysses] Connexion : Connecting — Connexion à 192.0.0.2…`
+  - `[Abysses] Connexion : Connecting — Connexion à 10.136.6.37…`
   - `[Abysses] Cabine Q1 : plongeur à bord (FloorSolved)`
 
 **Journal client_pupitre.log** : 
-  - `[Abysses] Version réseau : E99F795F`
+  - `[Abysses] Version réseau : 8715354C`
   - `[Abysses] Connexion : Connecting — Connexion à 127.0.0.1…`
   - `[Abysses] Connexion : Online — Pupitre connecté`
 

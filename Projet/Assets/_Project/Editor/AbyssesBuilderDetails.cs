@@ -99,7 +99,7 @@ namespace Abysses.EditorTools
                 .Add(PrimitiveType.Cube, new Vector3(0f, 1.27f, 0.006f), new Vector3(0.32f, 0.11f, 0.012f), red);
 
             DetailProp OxygenRack() => new DetailProp { Name = "Bouteilles_O2", Height = 0f, Width = 0.8f,
-                SignFr = "O₂ — NE PAS GRAISSER", SignEn = "O₂ — DO NOT GREASE", SignColor = new Color(0.08f, 0.1f, 0.1f), SignPosition = new Vector3(0f, 1.62f, 0.016f), SignBox = new Vector2(0.5f, 0.08f), SignSize = 0.36f }
+                SignFr = "O2 — NE PAS GRAISSER", SignEn = "O2 — DO NOT GREASE", SignColor = new Color(0.08f, 0.1f, 0.1f), SignPosition = new Vector3(0f, 1.62f, 0.016f), SignBox = new Vector2(0.5f, 0.08f), SignSize = 0.36f }
                 .Add(PrimitiveType.Cube, new Vector3(0f, 1.0f, 0.03f), new Vector3(0.78f, 0.05f, 0.06f), frame)
                 .Add(PrimitiveType.Cube, new Vector3(0f, 0.04f, 0.15f), new Vector3(0.78f, 0.08f, 0.28f), frame)
                 .Add(PrimitiveType.Cube, new Vector3(0f, 1.62f, 0.006f), new Vector3(0.52f, 0.1f, 0.012f), white)

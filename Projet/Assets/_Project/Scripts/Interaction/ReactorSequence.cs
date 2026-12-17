@@ -78,6 +78,7 @@ namespace Abysses.Interaction
             if (IsServer)
             {
                 GameStateManager.PhaseChanged += OnPhaseChanged;
+                GameStateManager.ModulesChanged += OnModulesChanged;
                 if (GameStateManager.Instance != null && GameStateManager.Instance.Phase.Value == GamePhase.Playing) Begin();
             }
         }
@@ -87,12 +88,33 @@ namespace Abysses.Interaction
             for (int i = 0; i < consoles.Length; i++)
                 if (consoles[i].button != null) consoles[i].button.selectEntered.RemoveListener(handlers[i]);
             Display.OnValueChanged -= OnDisplayChanged;
-            if (IsServer) GameStateManager.PhaseChanged -= OnPhaseChanged;
+            if (IsServer)
+            {
+                GameStateManager.PhaseChanged -= OnPhaseChanged;
+                GameStateManager.ModulesChanged -= OnModulesChanged;
+            }
         }
 
         void OnPhaseChanged(GamePhase phase)
         {
             if (phase == GamePhase.Playing && sequence.Count == 0) Begin();
+        }
+
+        /// <summary>
+        /// Un plongeur est parti en plein étage (après le délai de grâce) : si la séquence contient sa couleur, personne
+        /// ne peut plus appuyer sur son bouton. On en tire une nouvelle avec les plongeurs restants (avant : étage bloqué).
+        /// </summary>
+        void OnModulesChanged()
+        {
+            GameStateManager state = GameStateManager.Instance;
+            if (state == null || state.Phase.Value != GamePhase.Playing || objective.Solved.Value || sequence.Count == 0) return;
+            int active = state.ActiveMask.Value;
+            for (int i = 0; i < sequence.Count; i++)
+            {
+                if ((active & (1 << sequence[i])) != 0) continue;
+                Begin();
+                return;
+            }
         }
 
         void Begin()

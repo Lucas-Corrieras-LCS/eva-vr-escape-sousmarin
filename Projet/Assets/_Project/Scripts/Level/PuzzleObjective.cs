@@ -14,7 +14,7 @@ namespace Abysses.Level
     /// </summary>
     public class PuzzleObjective : NetworkBehaviour
     {
-        [SerializeField, Range(1, 3)] int floor = 1;
+        [SerializeField, Range(1, 4)] int floor = 1;
         [Tooltip("Module où se trouve l'objectif (0..3). -1 = objectif commun, jamais résolu automatiquement.")]
         [SerializeField, Range(-1, 3)] int quadrant;
         [SerializeField] string label = "Objectif";
