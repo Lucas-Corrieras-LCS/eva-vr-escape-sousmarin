@@ -122,11 +122,11 @@ namespace Abysses.EditorTools
             var manifold = root.AddComponent<ValveManifold>();
             Transform t = root.transform;
 
-            DeviceMount(m, t, new Vector2(1.5f, 0.98f), 1.15f);
+            DeviceMount(m, t, new Vector2(1.5f, 0.98f), 1.15f, DeviceFamily.Hydraulic);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(1.4f, 0.88f, 0.06f), m.Panel, false);
             Label(t, "COLLECTEUR · POMPE DE CALE", new Vector3(-0.05f, 0.37f, -0.055f), 0.42f, null, "MANIFOLD · BILGE PUMP");
             Renderer lamp = Prim(PrimitiveType.Sphere, "Status", t, new Vector3(0.62f, 0.37f, -0.06f), Quaternion.identity, Vector3.one * 0.05f, m.StatusIdle, false).GetComponent<Renderer>();
-            Label(t, "POIGNÉE PARALLÈLE AU TUYAU = OUVERTE", new Vector3(0f, -0.2f, -0.055f), 0.24f, null, "HANDLE ALONG THE PIPE = OPEN");
+            Label(t, "POIGNÉE PARALLÈLE AU TUYAU = OUVERTE", new Vector3(0f, -0.2f, -0.055f), 0.3f, null, "HANDLE ALONG THE PIPE = OPEN");
 
             // Tuyau principal, brides aux extrémités et bagues de couleur sous chaque vanne.
             const float pipeY = 0.06f, pipeZ = -0.1f;
@@ -192,7 +192,7 @@ namespace Abysses.EditorTools
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(position, rotation);
             Transform t = root.transform;
-            DeviceMount(m, t, new Vector2(0.66f, 0.86f), 1.3f);
+            DeviceMount(m, t, new Vector2(0.66f, 0.86f), 1.3f, DeviceFamily.Document);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.58f, 0.78f, 0.06f), m.Panel, false);
             Label(t, "SCHÉMA HYDRAULIQUE", new Vector3(0f, 0.33f, -0.055f), 0.3f, null, "HYDRAULIC DIAGRAM");
             Label(t, "COLLECTEUR " + QuadrantNames[forModule.Q], new Vector3(0f, 0.27f, -0.055f), 0.3f, null, QuadrantNamesEn[forModule.Q] + " MANIFOLD");

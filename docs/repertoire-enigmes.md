@@ -165,10 +165,17 @@ Rôles : A = celui qui agit, B = celui qui sait. Le routage change à chaque én
 
 | Étage | Énigmes (une mécanique chacune) | Fin d'étage |
 |-------|----------------------------------|-------------|
-| 1 Habitat — hublots ronds de 80 cm | Digicode à glyphes (code privé chez le partenaire) · Fusibles par le sas · **N1 Manuel de désamorçage** (manuel routé, décalage 1) · **N7 Code frappé** (cloison commune) | Code de cabine à 4 chiffres (rallume le courant) |
+| 1 Habitat — hublots ronds de 80 cm | Digicode à glyphes (code privé chez le partenaire, **marques A/B + règle de saisie sur le digicode** depuis le 2026-12-17) · Fusibles par le sas · **N1 Manuel de désamorçage** (manuel routé, décalage 1) · **N7 Code frappé** (cloison commune) | Code de cabine à 4 chiffres (rallume le courant) |
 | 2 Labo — baies | Vannes croisées (anneau) · **N5 Antidote** (recette routée, réactifs à l'encre UV, lampe qui circule) · Morse (balise chez le partenaire) · Relais d'appels (seule occurrence) | Code de cabine à 4 chiffres |
 | 3 Ballasts — grandes vitres | Collecteur de vannes (schéma chez le partenaire) · **N2 Labyrinthe électrifié** (écran routé, décalage 2) · **N6 Cloisons étanches** (plan chez un seul, commandes réparties) · **N8 Contrepoids** (cibles routées, lests échangés par le sas) | Code de cabine à 4 chiffres |
 | 4 Cœur — salle vitrée | **N4 Triangulation du Léviathan** · **N3 Câblage du standard** (3 rôles) · Séquence du réacteur | Leviers de remontée (seule occurrence) |
+
+**2026-12-17 — digicode à glyphes : fin du « lis-moi le code ».** Chaque symbole affiché chez le coéquipier porte
+une lettre A ou B (tirée à chaque partie, toujours 2 B, jamais en tête tous les deux). La plaque du digicode dit
+« d'abord les B, puis les A », chaque groupe de gauche à droite. Celui qui voit le code ne connaît pas la règle et
+inversement (R4 : combiner deux sources). Recopier les symboles dans l'ordre affiché est refusé : les codes où la
+règle redonnerait le même ordre sont écartés au tirage. Indice n° 3 de l'IA mis à jour. Test automatique : un essai
+dans l'ordre affiché (refusé), puis dans le bon ordre (ouvert), par de vrais appuis.
 
 Retirés : entraînement de la cabine, sonar « Simon », relais des étages 1, 3 et 4, leviers des étages 1 et 3, digicode UV.
 Vérifié par les parties automatiques : chaque nouvelle énigme est jouée par de vrais appuis, erreurs comprises.

@@ -10,6 +10,9 @@ namespace Abysses.Interaction
     /// <summary>
     /// Digicode à symboles. Le code est tiré au hasard par le serveur à chaque partie
     /// et affiché ailleurs (<see cref="CodeDisplay"/>, en général sur le mur du module voisin).
+    /// Règle à interpréter (l'indice ne se recopie pas tel quel) : chaque symbole affiché porte une marque A ou B, et la
+    /// plaque du digicode dit de taper d'abord les symboles B, puis les A, chaque groupe de gauche à droite. Celui qui voit
+    /// le code ne connaît pas la règle et inversement : il faut combiner les deux sources de vive voix.
     /// La saisie est locale ; seule la proposition complète part au serveur.
     /// </summary>
     public class CodeKeypad : NetworkBehaviour
@@ -17,6 +20,10 @@ namespace Abysses.Interaction
         public const int CodeLength = 4;
         public const int SymbolCount = 6;
         const int BitsPerSymbol = 3;
+        /// <summary>Les marques A/B sont rangées après les symboles, un bit par position (1 = B).</summary>
+        const int MarkShift = CodeLength * BitsPerSymbol;
+        /// <summary>Exactement deux B, jamais les deux premiers : l'ordre de saisie diffère toujours de l'ordre affiché.</summary>
+        static readonly int[] MarkMasks = { 0b0101, 0b1001, 0b0110, 0b1010, 0b1100 };
 
         [SerializeField] PuzzleObjective objective;
         [Tooltip("Cases d'affichage de la saisie (4).")]
@@ -45,6 +52,19 @@ namespace Abysses.Interaction
 
         public static int SymbolAt(int code, int index) => (code >> (index * BitsPerSymbol)) & ((1 << BitsPerSymbol) - 1);
 
+        /// <summary>Vrai si le symbole affiché en position <paramref name="index"/> porte la marque B.</summary>
+        public static bool IsMarkedB(int code, int index) => ((code >> (MarkShift + index)) & 1) != 0;
+
+        /// <summary>Saisie attendue : les symboles B de gauche à droite, puis les A de gauche à droite.</summary>
+        public static int ExpectedEntry(int code)
+        {
+            int entry = 0, typed = 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < CodeLength; i++)
+                    if (IsMarkedB(code, i) == (pass == 0)) entry |= SymbolAt(code, i) << (typed++ * BitsPerSymbol);
+            return entry;
+        }
+
         void Awake() => errorDelay = new WaitForSeconds(1f);
 
         public override void OnNetworkSpawn()
@@ -65,10 +85,15 @@ namespace Abysses.Interaction
 
         static int GenerateCode()
         {
-            int code = 0;
-            for (int i = 0; i < CodeLength; i++)
-                code |= UnityEngine.Random.Range(0, SymbolCount) << (i * BitsPerSymbol);
-            return code;
+            // Avec des symboles répétés, la règle peut redonner l'ordre affiché : on retire, la recopie naïve doit échouer.
+            while (true)
+            {
+                int code = 0;
+                for (int i = 0; i < CodeLength; i++)
+                    code |= UnityEngine.Random.Range(0, SymbolCount) << (i * BitsPerSymbol);
+                code |= MarkMasks[UnityEngine.Random.Range(0, MarkMasks.Length)] << MarkShift;
+                if (ExpectedEntry(code) != (code & ((1 << MarkShift) - 1))) return code;
+            }
         }
 
         /// <summary>Appelé par un bouton du digicode (local).</summary>
@@ -95,7 +120,7 @@ namespace Abysses.Interaction
         void SubmitRpc(int attempt)
         {
             if (objective.Solved.Value) return;
-            if (attempt == Code.Value) objective.ServerSolve();
+            if (Code.Value >= 0 && attempt == ExpectedEntry(Code.Value)) objective.ServerSolve();
             else RejectRpc();
         }
 

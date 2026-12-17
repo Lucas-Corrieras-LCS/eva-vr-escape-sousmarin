@@ -32,13 +32,13 @@ namespace Abysses.EditorTools
         {
             switch (floor)
             {
-                case 1: // Habitat, -200 m : encore un peu de lumière du jour, récif coloré.
+                case 1: // Habitat, -200 m : encore un peu de lumière du jour ; l'eau a déjà mangé les rouges (récif terne, bleuté).
                     return new OceanStyle
                     {
-                        waterTop = new Color(0.1f, 0.38f, 0.52f), rays = new Color(0.55f, 0.9f, 1f, 0.07f),
-                        tipA = new Color(0.3f, 0.95f, 1f), tipB = new Color(1f, 0.6f, 0.3f),
-                        coral = new[] { new Color(0.85f, 0.38f, 0.45f), new Color(0.95f, 0.55f, 0.28f), new Color(0.5f, 0.32f, 0.75f) },
-                        fish = new[] { new Color(1f, 0.5f, 0.12f), new Color(1f, 0.85f, 0.2f), new Color(0.2f, 0.55f, 1f) },
+                        waterTop = new Color(0.06f, 0.26f, 0.36f), rays = new Color(0.55f, 0.85f, 1f, 0.05f),
+                        tipA = new Color(0.45f, 0.85f, 0.9f), tipB = new Color(0.85f, 0.65f, 0.45f),
+                        coral = new[] { new Color(0.42f, 0.32f, 0.34f), new Color(0.46f, 0.4f, 0.3f), new Color(0.3f, 0.3f, 0.4f) },
+                        fish = new[] { new Color(0.62f, 0.66f, 0.68f), new Color(0.6f, 0.55f, 0.38f), new Color(0.3f, 0.42f, 0.55f) },
                         glowingFish = false, kelp = true, fishPerSchool = 11, jellies = 1, jelly = new Color(0.6f, 0.85f, 1f, 0.35f),
                     };
                 case 2: // Laboratoires, -1 500 m : eau sombre, récif terne aux pointes chaudes, poissons-lanternes.
@@ -169,6 +169,8 @@ namespace Abysses.EditorTools
                 shape.radius = 0.15f;
             }
 
+            DepthLandmarks(garden, animated, style, floor, modules, random);
+
             CombineByMaterial(garden, "Ocean_Jardin_" + floor);
             foreach (Renderer r in ocean.GetComponentsInChildren<Renderer>(true))
             {
@@ -238,6 +240,64 @@ namespace Abysses.EditorTools
             Vector3 fan = Spot(1.6f);
             Prim(PrimitiveType.Sphere, "Gorgone", parent, fan + Vector3.up * 0.75f, Quaternion.LookRotation(new Vector3(0f, 0f, -side)) * Quaternion.Euler(0f, ((float)random.NextDouble() - 0.5f) * 40f, 0f),
                 new Vector3(1.3f, 1.1f, 0.05f), Body(2), false);
+        }
+
+        /// <summary>
+        /// Ce qui distingue une profondeur d'une autre au-delà des couleurs : une crête rocheuse en ombre chinoise au fond
+        /// (le fond n'est plus une ligne plate), et au cœur (-4 000 m) des cheminées hydrothermales qui rougeoient et fument.
+        /// Peu de géométrie, rien d'éclairé en temps réel : tout est fusionné avec le jardin.
+        /// </summary>
+        static void DepthLandmarks(Transform garden, Transform animated, OceanStyle style, int floor, Module[] modules, System.Random random)
+        {
+            Material ridge = Unlit("M_Ocean_Crete_" + floor, Color.Lerp(style.waterTop, Color.black, 0.5f));
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float edge = side < 0 ? 0f : PlayArea.ArenaDepth;
+                for (float x = -6f; x <= PlayArea.ArenaWidth + 6f; x += 3.2f + (float)random.NextDouble() * 2.5f)
+                {
+                    float height = 2.2f + (float)random.NextDouble() * (floor == 1 ? 2.2f : 3.6f);
+                    var position = new Vector3(x, SeabedY - 0.3f, edge + side * (10.5f + (float)random.NextDouble() * 2f));
+                    Prim(PrimitiveType.Sphere, "Crete", garden, position, Quaternion.Euler(0f, (float)random.NextDouble() * 180f, ((float)random.NextDouble() - 0.5f) * 20f),
+                        new Vector3(3f + (float)random.NextDouble() * 3f, height * 2f, 2.5f), ridge, false);
+                }
+            }
+
+            if (floor != 3) return;
+
+            // Cœur : cheminées hydrothermales, lueur orange aux fissures, panache sombre.
+            Material chimney = OceanStylized("M_Ocean_Cheminee", new Color(0.1f, 0.08f, 0.08f), 0.5f, 0.05f);
+            Material ember = OceanGlow("M_Ocean_Braise", new Color(1f, 0.38f, 0.1f), 2.4f);
+            Material smoke = ParticleAlpha("M_Ocean_Panache", new Color(0.02f, 0.02f, 0.025f, 0.55f), fx.Dot);
+            // Une cheminée en face de chaque module, décalée sur le côté du premier hublot : chaque équipe en voit une.
+            foreach (Module mod in modules)
+            {
+                Rect area = PlayArea.GetRect(mod.Q);
+                float edge = mod.Vz < 0 ? area.yMin : area.yMax, side = mod.Vz;
+                {
+                    float windowX = mod.P(OceanWindowX[0], 0f, 0f).x;
+                    var foot = new Vector3(windowX + 0.7f + (float)random.NextDouble() * 0.5f, SeabedY, edge + side * (4.5f + (float)random.NextDouble() * 1.2f));
+                    float y = 0f, radius = 0.55f;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float h = 0.7f + (float)random.NextDouble() * 0.4f;
+                        Prim(PrimitiveType.Cylinder, "Cheminee", garden, foot + new Vector3(((float)random.NextDouble() - 0.5f) * 0.12f, y + h / 2f, 0f),
+                            Quaternion.Euler(((float)random.NextDouble() - 0.5f) * 8f, 0f, ((float)random.NextDouble() - 0.5f) * 8f), new Vector3(radius * 2f, h / 2f, radius * 2f), chimney, false);
+                        if (k < 3)
+                            AbyssesArt.MeshObject("Braise", garden, art.Ring, foot + Vector3.up * (y + h), Quaternion.Euler(90f, 0f, 0f), new Vector3(radius * 2.05f, radius * 2.05f, 0.04f), ember);
+                        y += h;
+                        radius *= 0.72f;
+                    }
+                    Prim(PrimitiveType.Sphere, "Braise_Pied", garden, foot + Vector3.up * 0.05f, Quaternion.identity, new Vector3(1.6f, 0.25f, 1.6f), ember, false);
+
+                    ParticleSystem plume = Particles("Panache", animated, foot + Vector3.up * y, smoke, 30, 3f, new Vector2(5f, 7f));
+                    var main = plume.main;
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.8f);
+                    Velocity(plume, new Vector2(-0.05f, 0.05f), new Vector2(0.45f, 0.7f), new Vector2(-0.05f, 0.05f));
+                    var size = plume.sizeOverLifetime;
+                    size.enabled = true;
+                    size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.2f));
+                }
+            }
         }
 
         static Transform Kelp(Transform parent, int floor, Vector3 basePoint, System.Random random)

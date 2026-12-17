@@ -578,13 +578,31 @@ namespace Abysses.EditorTools
         // ------------------------------------------------------------------ Textures
 
         /// <summary>
-        /// Caustiques : bords des cellules de Voronoï (F2 - F1), points qui tournent sur de petits cercles.
-        /// Pavable (distances calculées sur un tore) et cyclique dans le temps (phase de 0 à 1).
+        /// Caustiques : deux réseaux de Voronoï (bords F2 - F1) d'échelles différentes, qui tournent en sens contraires,
+        /// superposés et adoucis. Une seule couche très contrastée se lisait comme un carrelage hexagonal ; deux couches
+        /// floues qui se croisent se lisent comme de la lumière qui ondule. Pavable (tore) et cyclique (phase 0 à 1).
         /// </summary>
         static Color[] CausticsFrame(int size, float phase)
         {
-            const int cells = 5;
-            var r = new System.Random(7);
+            Vector2[] large = CausticPoints(5, phase, 7);
+            Vector2[] fine = CausticPoints(8, -2f * phase, 11);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
+                float a = CausticEdge(p, large, 5, 1.5f);
+                float b = CausticEdge(p, fine, 8, 1.7f);
+                // Fond lumineux faible partout + liserés doux ; là où les deux réseaux se croisent, ça s'intensifie.
+                float v = Mathf.Clamp01(0.22f + 0.45f * a + 0.3f * b + 0.35f * a * b);
+                pixels[y * size + x] = new Color(v, v, v, v);
+            }
+            return pixels;
+        }
+
+        static Vector2[] CausticPoints(int cells, float phase, int seed)
+        {
+            var r = new System.Random(seed);
             var points = new Vector2[cells * cells];
             for (int i = 0; i < points.Length; i++)
             {
@@ -592,27 +610,23 @@ namespace Abysses.EditorTools
                 float angle = Tau * (phase * (r.Next(2) == 0 ? 1 : -1) + (float)r.NextDouble());
                 points[i] = basePoint + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (0.35f / cells);
             }
+            return points;
+        }
 
-            var pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
+        /// <summary>Intensité du liseré de Voronoï au point p (0..1), bord adouci par <paramref name="softness"/>.</summary>
+        static float CausticEdge(Vector2 p, Vector2[] points, int cells, float softness)
+        {
+            float f1 = 9f, f2 = 9f;
+            for (int i = 0; i < points.Length; i++)
             {
-                var p = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
-                float f1 = 9f, f2 = 9f;
-                for (int i = 0; i < points.Length; i++)
-                {
-                    float dx = Mathf.Abs(p.x - points[i].x); dx = Mathf.Min(dx, 1f - dx);
-                    float dy = Mathf.Abs(p.y - points[i].y); dy = Mathf.Min(dy, 1f - dy);
-                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (dist < f1) { f2 = f1; f1 = dist; }
-                    else if (dist < f2) f2 = dist;
-                }
-                float edge = (f2 - f1) * cells;
-                float v = Mathf.Pow(Mathf.Clamp01(1f - edge * 2.2f), 5f);
-                v = Mathf.Clamp01(0.08f + v * 1.1f);
-                pixels[y * size + x] = new Color(v, v, v, v);
+                float dx = Mathf.Abs(p.x - points[i].x); dx = Mathf.Min(dx, 1f - dx);
+                float dy = Mathf.Abs(p.y - points[i].y); dy = Mathf.Min(dy, 1f - dy);
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                if (dist < f1) { f2 = f1; f1 = dist; }
+                else if (dist < f2) f2 = dist;
             }
-            return pixels;
+            float edge = (f2 - f1) * cells;
+            return Mathf.Pow(Mathf.Clamp01(1f - edge * softness), 3f);
         }
 
         static Color[] Glyph(int size, int shape)

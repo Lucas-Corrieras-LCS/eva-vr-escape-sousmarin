@@ -179,12 +179,12 @@ namespace Abysses.EditorTools
             {
                 "Le code de ton digicode n'est pas chez toi : il est affiché dans le module voisin.",
                 "Ton coéquipier a ton code sur son mur du fond, et lui seul peut le lire : demande-lui de te le dicter.",
-                "Chaque symbole a une forme ET une couleur : dictez-les de gauche à droite (« cercle rouge, étoile jaune… »).",
+                "Sous chaque symbole, il y a une lettre A ou B. Ton digicode dit de taper d'abord les B, puis les A, chaque groupe de gauche à droite.",
             }, new[]
             {
                 "Your keypad code is not in your module: it is displayed in the neighbouring one.",
                 "Your teammate has your code on their back wall, and only they can read it: ask them to read it out.",
-                "Each symbol has a shape AND a colour: read them left to right (“red circle, yellow star…”).",
+                "Under each symbol there is a letter, A or B. Your keypad says to type the B's first, then the A's, each group left to right.",
             }),
             ["keypadUV"] = (new[]
             {

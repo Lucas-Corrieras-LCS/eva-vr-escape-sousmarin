@@ -7,6 +7,26 @@
 
 Les **3 étages se jouent de bout en bout**, de la surface jusqu'à la remontée finale, **en solo et à 2 joueurs** dans l'éditeur. Console sans erreur ; seul avertissement : les manettes *simulées* de l'éditeur ne savent pas vibrer (sans conséquence sur le Quest).
 
+## Mise à jour du 2026-12-17 — branche `feat/realisme-reseau-enigmes`
+
+Demande : visuels moins « dessin animé », plus propres et réalistes, moins de nausée et de lag ; rejoindre facilement en
+local ou en ligne ; améliorer les énigmes ; remplir le monde.
+
+| Sujet | Fait |
+|-------|------|
+| Rejoindre en ligne | Coupure de tous les joueurs au bout de 25 s corrigée. Recherche d'équipe filtrée (même version du jeu, partie pas commencée, place libre), sinon création. Empreinte de version partagée par le LAN et le mode en ligne (message clair si un casque n'a pas la même version). Bouton **Annuler** pendant la connexion. Détails : [`reseau.md`](reseau.md). |
+| Visuels | Shader `Abysses/Realistic` (texture et relief complets, métal, brillance, reflets), caustiques et halos retirés (confort), néons plus calmes, récif et jaunes désaturés, lueur bleue des hublots à l'étage 1. Voir [`direction-artistique.md`](direction-artistique.md). |
+| Monde rempli | ≈ 50 équipements muraux par étage (boîtiers électriques, manomètres, extincteurs, bouteilles d'O₂, ventilation, secours, interphones, signalétique propre à l'étage), posés automatiquement hors des énigmes, hublots et passages ; fusionnés : ~11 appels de rendu et ~22 000 triangles par étage. |
+| Énigmes | Digicode à glyphes (étage 1) : marques A/B chez le coéquipier + règle de saisie sur le digicode, la recopie naïve est refusée. Voir [`repertoire-enigmes.md`](repertoire-enigmes.md), section 8. |
+| Solo | Toujours **absent pour les joueurs** (2 plongeurs minimum). La « partie solo automatique » n'est qu'un test de l'éditeur. |
+
+Vérifié automatiquement : partie solo automatique **113/113**, partie à 2 + pupitre **86/86**, connexion en ligne à 2
+**8/8**, ergonomie **505 objets, 0 à revoir**, console sans erreur.
+
+Reste à faire : **mesure au casque** (FPS, GPU) du nouveau shader et du décor, confort ressenti ; l'étage 1 en panne
+reste sombre (choix d'ambiance, à valider au casque) ; l'océan derrière les hublots garde des formes simples (coraux
+en cylindres).
+
 ## Mise à jour du 2026-11-24 (soir) — refonte des énigmes, même branche
 
 Retours du test à 3 casques et réponses :

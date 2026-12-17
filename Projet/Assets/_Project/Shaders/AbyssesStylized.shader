@@ -10,7 +10,8 @@
 //
 // Réglages globaux (palette de l'étage), posés par FloorAmbience / SurfaceWorld via AbyssStyle :
 //   _AbyssLow / _AbyssHigh (rgb) : teinte au sol / au plafond ; _AbyssHigh.a = 1 active le style (0 = rendu normal) ;
-//   _AbyssRim (rgb, a = intensité) ; _AbyssParams = (grain de texture 0..1, hauteur basse, hauteur haute, finesse du contour).
+//   _AbyssRim (rgb, a = intensité) ; _AbyssParams = (grain de texture 0..1, bas et haut de la bande en pleine lumière,
+//   finesse du contour).
 Shader "Abysses/Stylized"
 {
     Properties
@@ -159,9 +160,14 @@ Shader "Abysses/Stylized"
 
                 half4 color = UniversalFragmentBlinnPhong(inputData, surfaceData);
 
-                // 2. Dégradé vertical (sol sombre → plafond plus clair).
-                half height = smoothstep(_AbyssParams.y, _AbyssParams.z, inputData.positionWS.y);
-                half3 gradient = lerp(_AbyssLow.rgb, _AbyssHigh.rgb, height);
+                // 2. Dégradé vertical ancré sur la zone de jeu : pleine lumière entre _AbyssParams.y et .z (hauteur des
+                //    énigmes, 0,8 à 1,9 m dans les étages), sol assombri (_AbyssLow, atteint 0,8 m sous la bande) et
+                //    plafond légèrement assombri (_AbyssHigh, atteint 1,2 m au-dessus). On ne retire jamais de lumière
+                //    là où le joueur lit et manipule : l'écran LCD du Quest 2 rend mal les scènes sous-exposées.
+                half y = inputData.positionWS.y;
+                half below = smoothstep(_AbyssParams.y - 0.8h, _AbyssParams.y, y);
+                half above = smoothstep(_AbyssParams.z, _AbyssParams.z + 1.2h, y);
+                half3 gradient = lerp(_AbyssLow.rgb, half3(1.0h, 1.0h, 1.0h), below) * lerp(half3(1.0h, 1.0h, 1.0h), _AbyssHigh.rgb, above);
                 color.rgb *= lerp(half3(1.0h, 1.0h, 1.0h), gradient, styled);
 
                 // 3. Contour lumineux : plus fort sur les surfaces claires, discret sur les sombres.

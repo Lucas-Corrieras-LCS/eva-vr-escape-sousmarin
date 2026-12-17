@@ -76,7 +76,7 @@ namespace Abysses.EditorTools
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(mod.P(RelayWallX, 1.35f, mod.Vz * 3.62f), mod.Facing(0f, mod.Vz));
             Transform t = root.transform;
-            DeviceMount(m, t, new Vector2(0.9f, 0.82f), 1.35f);
+            DeviceMount(m, t, new Vector2(0.9f, 0.82f), 1.35f, DeviceFamily.Navigation);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.84f, 0.76f, 0.06f), m.Panel, false);
             TextMeshPro title = Text(t, "Titre", new Vector3(0f, 0.33f, -0.055f), Quaternion.identity, new Vector2(0.78f, 0.06f), 0.3f, new Color(1f, 0.85f, 0.55f), false);
             title.fontStyle = FontStyles.Bold;
@@ -134,7 +134,7 @@ namespace Abysses.EditorTools
                 root.transform.SetPositionAndRotation(mod.P(BulkheadWallX, 1.3f, -mod.Vz * 3.62f), mod.Facing(0f, -mod.Vz));
                 Transform t = root.transform;
                 var display = root.AddComponent<BulkheadDisplay>();
-                DeviceMount(m, t, new Vector2(0.96f, 0.9f), 1.3f);
+                DeviceMount(m, t, new Vector2(0.96f, 0.9f), 1.3f, DeviceFamily.Hydraulic, objective);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.9f, 0.84f, 0.06f), m.Panel, false);
                 Label(t, "CLOISONS ÉTANCHES", new Vector3(0f, 0.37f, -0.055f), 0.36f, null, "WATERTIGHT DOORS");
 
@@ -179,7 +179,7 @@ namespace Abysses.EditorTools
                     label.fontStyle = FontStyles.Bold;
                     buttons[d] = group.gameObject;
                 }
-                Label(t, "FERMER LA PORTE", new Vector3(0f, -0.36f, -0.055f), 0.22f, null, "CLOSE THE DOOR");
+                Label(t, "FERMER LA PORTE", new Vector3(0f, -0.36f, -0.055f), 0.3f, null, "CLOSE THE DOOR");
                 // Déclencheur de l'alerte, à côté du plan (affiché seulement chez celui qui a le plan).
                 var startGroup = new GameObject("Alerte").transform;
                 startGroup.SetParent(t, false);
@@ -249,7 +249,7 @@ namespace Abysses.EditorTools
 
                 // Registre : charge cible d'un autre plateau (routage), mur extérieur.
                 Transform register = Group("RegistreLest_Q" + mod.Q, parent, mod.P(-2.4f, 1.4f, mod.Vz * 3.62f), mod.Facing(0f, mod.Vz));
-                DeviceMount(m, register, new Vector2(0.56f, 0.5f), 1.4f);
+                DeviceMount(m, register, new Vector2(0.56f, 0.5f), 1.4f, DeviceFamily.Document);
                 Prim(PrimitiveType.Cube, "Fiche", register, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.5f, 0.44f, 0.02f), paperMaterial, false);
                 TextMeshPro text = Text(register, "Texte", new Vector3(0f, 0f, -0.032f), Quaternion.identity, new Vector2(0.46f, 0.4f), 0.2f, new Color(0.1f, 0.09f, 0.08f), true);
                 text.enableAutoSizing = true;

@@ -25,7 +25,8 @@ namespace Abysses.EditorTools
 
         static void PuzzleMaterials()
         {
-            paperMaterial = Lit("M_Paper", new Color(0.66f, 0.63f, 0.55f), 0f, 0.1f, new Color(0.86f, 0.83f, 0.74f) * 0.015f);
+            // Légère lueur propre : les notes et tables restent lisibles même sous l'éclairage de secours (rouge, ambre).
+            paperMaterial = Lit("M_Paper", new Color(0.66f, 0.63f, 0.55f), 0f, 0.1f, new Color(0.86f, 0.83f, 0.74f) * 0.12f);
             morseOnMaterial = Lit("M_Morse_On", Color.black, 0f, 0.5f, new Color(1f, 0.92f, 0.65f) * 6f);
             simonOff = new Material[SimonConsole.Pads];
             simonOn = new Material[SimonConsole.Pads];
@@ -68,6 +69,15 @@ namespace Abysses.EditorTools
             go.transform.localRotation = rotation;
             var tmp = go.AddComponent<TextMeshPro>();
             tmp.fontSize = size;
+            AbyssesFonts.Use(tmp);
+            // Textes de panneau sous le plancher de lisibilité (états, fiches, manuels) : ils grandissent jusqu'à
+            // MinLabelSize tant qu'ils tiennent dans leur cadre, et gardent leur taille d'origine sinon.
+            if (size < MinLabelSize)
+            {
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = size;
+                tmp.fontSizeMax = MinLabelSize;
+            }
             tmp.color = color;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
@@ -76,9 +86,11 @@ namespace Abysses.EditorTools
         }
 
         /// <summary>Texte sombre posé sur un bouton lumineux (contraste maximal).</summary>
-        static void ButtonText(Transform parent, string french, string english, Vector3 position)
+        /// <param name="light">Texte clair, pour un bouton sombre ou saturé (rouge) : un texte sombre y serait illisible.</param>
+        static void ButtonText(Transform parent, string french, string english, Vector3 position, bool light = false)
         {
-            TextMeshPro text = Text(parent, "Texte_Bouton", position, Quaternion.identity, new Vector2(0.3f, 0.06f), 0.34f, new Color(0.02f, 0.05f, 0.06f), false);
+            Color ink = light ? new Color(1f, 0.96f, 0.92f) : new Color(0.02f, 0.05f, 0.06f);
+            TextMeshPro text = Text(parent, "Texte_Bouton", position, Quaternion.identity, new Vector2(0.3f, 0.06f), 0.34f, ink, false);
             text.text = french;
             text.fontStyle = FontStyles.Bold;
             SetFields(text.gameObject.AddComponent<LocalizedText>(), ("french", french), ("english", english));
@@ -134,7 +146,7 @@ namespace Abysses.EditorTools
             var panel = root.AddComponent<BreakerPanel>();
             Transform t = root.transform;
 
-            DeviceMount(m, t, new Vector2(1.04f, 0.78f), 1.3f);
+            DeviceMount(m, t, new Vector2(1.04f, 0.78f), 1.3f, DeviceFamily.Electric);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.94f, 0.64f, 0.06f), m.Panel, false);
             Label(t, "DISJONCTEURS", new Vector3(0f, 0.27f, -0.055f), 0.5f, null, "BREAKERS");
             StatusLamp(m, t, new Vector3(0.4f, 0.27f, -0.06f), objective);
@@ -265,7 +277,7 @@ namespace Abysses.EditorTools
 
             // Radio de la balise chez le partenaire, à hauteur des yeux : gros voyant qui clignote avec le bip.
             Transform radio = Group("RadioBalise_Pour_Q" + mod.Q, parent, partner.P(-0.5f, 1.45f, partner.Vz * 3.62f), partner.Facing(0f, partner.Vz));
-            DeviceMount(m, radio, new Vector2(0.56f, 0.46f), 1.45f);
+            DeviceMount(m, radio, new Vector2(0.56f, 0.46f), 1.45f, DeviceFamily.Document);
             Prim(PrimitiveType.Cube, "Boitier", radio, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.5f, 0.4f, 0.06f), m.Panel, false);
             Label(radio, "RADIO DE LA BALISE", new Vector3(0f, 0.15f, -0.055f), 0.34f, null, "BEACON RADIO");
             Label(radio, "CODE DU MODULE " + QuadrantNames[mod.Q], new Vector3(0f, 0.1f, -0.055f), 0.28f, null, QuadrantNamesEn[mod.Q] + " MODULE'S CODE");
@@ -292,7 +304,7 @@ namespace Abysses.EditorTools
             PuzzleObjective objective = Objective(root, 2, mod.Q, "Cadenas morse " + QuadrantNames[mod.Q], "Morse lock " + QuadrantNamesEn[mod.Q], "morse");
             var combination = root.AddComponent<CombinationLock>();
             Transform t = root.transform;
-            DeviceMount(m, t, new Vector2(0.62f, 0.74f), 1.3f);
+            DeviceMount(m, t, new Vector2(0.62f, 0.74f), 1.3f, DeviceFamily.Lab);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.52f, 0.6f, 0.06f), m.Panel, false);
             Label(t, "VANNE D'URGENCE", new Vector3(0f, 0.26f, -0.055f), 0.36f, null, "EMERGENCY VALVE");
             Renderer status = Prim(PrimitiveType.Sphere, "Status", t, new Vector3(0.21f, 0.26f, -0.06f), Quaternion.identity, Vector3.one * 0.045f, m.StatusIdle, false).GetComponent<Renderer>();
@@ -330,12 +342,30 @@ namespace Abysses.EditorTools
             Transform table = Group("TableMorse_Q" + mod.Q, parent, mod.P(-7.17f, 1.42f, 0.15f), mod.Facing(-1f, 0f));
             Static(Prim(PrimitiveType.Cube, "Plaque", table, new Vector3(0f, 0f, 0.005f), Quaternion.identity, new Vector3(0.46f, 0.66f, 0.01f), paperMaterial, false));
             Static(AbyssesArt.MeshObject("Cadre", table, AbyssesArt.FrameMesh(0.5f, 0.7f, 0.03f, 0.03f, 0.02f), Vector3.zero, Quaternion.identity, Vector3.one, m.Frame));
-            TextMeshPro rows = Text(table, "Table", new Vector3(0f, -0.02f, -0.002f), Quaternion.identity, new Vector2(0.42f, 0.6f), 0.4f, new Color(0.1f, 0.09f, 0.08f), false);
-            rows.alignment = TextAlignmentOptions.Left;
-            string[] morse = { "— — — — —", "· — — — —", "· · — — —", "· · · — —", "· · · · —", "· · · · ·", "— · · · ·", "— — · · ·", "— — — · ·", "— — — — ·" };
-            var sb = new System.Text.StringBuilder("<b>   CODE MORSE</b>\n");
-            for (int d = 0; d < 10; d++) sb.Append("<b>").Append(d).Append("</b>     ").Append(morse[d]).Append('\n');
-            rows.text = sb.ToString();
+            // Signes dessinés en géométrie (disques et barres de même hauteur, pas fixe) : en police, un point faisait le quart
+            // d'un trait et « •••—— » se confondait avec « ••——— » à un mètre. Chiffres et titre restent en texte.
+            Material ink = Lit("M_Encre", new Color(0.03f, 0.03f, 0.035f), 0f, 0.3f);
+            TextMeshPro heading = Text(table, "Titre", new Vector3(0f, 0.28f, -0.002f), Quaternion.identity, new Vector2(0.42f, 0.06f), 0.4f, new Color(0.03f, 0.03f, 0.03f), false);
+            heading.text = "<b>CODE MORSE</b>";
+            string[] morse = { "-----", ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..", "----." };
+            Transform signs = new GameObject("Signes").transform;
+            signs.SetParent(table, false);
+            for (int d = 0; d < 10; d++)
+            {
+                float y = 0.215f - d * 0.054f;
+                TextMeshPro digit = Text(table, "Chiffre_" + d, new Vector3(-0.17f, y, -0.002f), Quaternion.identity, new Vector2(0.06f, 0.05f), 0.42f, new Color(0.03f, 0.03f, 0.03f), false);
+                digit.text = "<b>" + d + "</b>";
+                for (int k = 0; k < 5; k++)
+                {
+                    var position = new Vector3(-0.09f + k * 0.062f, y, -0.003f);
+                    if (morse[d][k] == '.')
+                        Prim(PrimitiveType.Cylinder, "Point", signs, position, Quaternion.Euler(90f, 0f, 0f), new Vector3(0.02f, 0.001f, 0.02f), ink, false);
+                    else
+                        Prim(PrimitiveType.Cube, "Trait", signs, position, Quaternion.identity, new Vector3(0.048f, 0.016f, 0.002f), ink, false);
+                }
+            }
+            CombineByMaterial(signs, "MorseSignes_Q" + mod.Q);
+            foreach (Transform piece in signs) Static(piece.gameObject);
 
             SetFields(beacon, ("lampOff", m.SlotEmpty), ("lampOn", morseOnMaterial));
             var beaconSo = new UnityEditor.SerializedObject(beacon);
@@ -391,7 +421,7 @@ namespace Abysses.EditorTools
             PuzzleObjective objective = Objective(root, CoreFloor, mod.Q, "Console sonar " + QuadrantNames[mod.Q], "Sonar console " + QuadrantNamesEn[mod.Q], "simon");
             var console = root.AddComponent<SimonConsole>();
             Transform t = root.transform;
-            DeviceMount(m, t, new Vector2(0.84f, 0.84f), 1.25f);
+            DeviceMount(m, t, new Vector2(0.84f, 0.84f), 1.25f, DeviceFamily.Navigation);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.74f, 0.7f, 0.06f), m.Panel, false);
             Label(t, "CALIBRAGE SONAR", new Vector3(0f, 0.31f, -0.055f), 0.36f, null, "SONAR CALIBRATION");
             StatusLamp(m, t, new Vector3(0.32f, 0.31f, -0.06f), objective);
@@ -419,7 +449,7 @@ namespace Abysses.EditorTools
             var receiver = new GameObject("RecepteurSonar_Pour_Q" + mod.Q).transform;
             receiver.SetParent(parent, false);
             receiver.SetPositionAndRotation(partner.P(-7.16f, 1.3f, partner.Vz * 1.95f), partner.Facing(-1f, 0f));
-            DeviceMount(m, receiver, new Vector2(0.56f, 0.56f), 1.3f);
+            DeviceMount(m, receiver, new Vector2(0.56f, 0.56f), 1.3f, DeviceFamily.Document);
             Prim(PrimitiveType.Cube, "Boitier", receiver, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.5f, 0.5f, 0.06f), m.Panel, false);
             Label(receiver, "RÉCEPTEUR : SÉQUENCE " + QuadrantNames[mod.Q], new Vector3(0f, 0.2f, -0.055f), 0.28f, null, "RECEIVER: " + QuadrantNamesEn[mod.Q] + " SEQUENCE");
             Prim(PrimitiveType.Cube, "Ecran", receiver, new Vector3(0f, 0.1f, -0.052f), Quaternion.identity, new Vector3(0.44f, 0.11f, 0.004f), m.SlotEmpty, false);
@@ -486,7 +516,7 @@ namespace Abysses.EditorTools
                 root.transform.SetPositionAndRotation(mod.P(wallX, 1.3f, mod.Vz * 3.62f), mod.Facing(0f, mod.Vz));
                 var panel = root.AddComponent<CallOutPanel>();
                 Transform t = root.transform;
-                DeviceMount(m, t, new Vector2(0.86f, 0.8f), 1.3f);
+                DeviceMount(m, t, new Vector2(0.86f, 0.8f), 1.3f, DeviceFamily.Electric, objective);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.78f, 0.72f, 0.06f), m.Panel, false);
                 TextMeshPro title = Text(t, "Titre", new Vector3(-0.04f, 0.315f, -0.055f), Quaternion.identity, new Vector2(0.6f, 0.06f), 0.3f, new Color(1f, 0.85f, 0.55f), false);
                 title.fontStyle = FontStyles.Bold;

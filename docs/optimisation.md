@@ -61,6 +61,21 @@ Si le casque ne tient pas 72 FPS : occlusion culling d'abord (les murs pleins ca
 - **Réseau** : 30 ticks/s, poses des avatars en NetworkTransform avec compression des rotations ; objets physiques simulés uniquement par leur propriétaire.
 - **Quest** : Vulkan, Single Pass Instanced (multiview), rendu fovéal, MSAA 4x, HDR désactivé, ASTC.
 
+## Passe réaliste du 2026-12-17 : ce qui coûte, ce qui économise
+
+| Changement | Effet attendu sur Quest 2 |
+|------------|---------------------------|
+| Caustiques de l'étage 1 retirées (lumière directionnelle temps réel + cookie animé à 10 images/s sur tout le décor) | **Économie** : une lumière temps réel de moins sur tous les pixels de l'étage 1, et plus de motif mouvant (confort) |
+| Halos « faux bloom » retirés (quads additifs tournés vers la tête) | **Économie** : moins de transparence superposée (sur-dessin) |
+| Néons qui grésillent moins souvent | Confort (moins de clignotements dans le champ de vision) |
+| Shader `Abysses/Realistic` : normal map + un échantillon de sonde de réflexion par pixel | **Coût** : un peu plus cher que `Abysses/Stylized` (une lecture de cubemap en plus). Reste dans la famille Simple Lit, compatible SRP Batcher, sans lumière temps réel en plus |
+| Lueurs bleues des hublots de l'étage 1 | Nul : lumières bakées uniquement |
+| ≈ 50 équipements muraux par étage | Fusionnés par matériau à la génération : **~10 appels de rendu en plus par étage**, quelques dizaines de milliers de sommets, statiques et bakés |
+
+**Pas encore mesuré au casque** (OVR Metrics Tool). Si le GPU dépasse le budget, première piste : retirer la lecture
+de la sonde de réflexion (`GlossyEnvironmentReflection` dans `RealisticFragment`, `Shaders/AbyssesRealistic.shader`),
+au moins pour les grandes surfaces (murs, sol, plafond).
+
 ## Pistes si la mesure sur casque dépasse le budget
 
 1. **Occlusion culling** par étage : les modules sont séparés par des murs, gain probable important (chaque joueur ne voit que son module + les hublots).

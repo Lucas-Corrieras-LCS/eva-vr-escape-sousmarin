@@ -30,7 +30,7 @@ namespace Abysses.EditorTools
                 root.transform.SetParent(parent, false);
                 root.transform.SetPositionAndRotation(mod.P(RelayWallXCore, 1.3f, mod.Vz * 3.62f), mod.Facing(0f, mod.Vz));
                 Transform t = root.transform;
-                DeviceMount(m, t, new Vector2(1.04f, 0.94f), 1.3f);
+                DeviceMount(m, t, new Vector2(1.04f, 0.94f), 1.3f, DeviceFamily.Navigation, objective);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.98f, 0.88f, 0.06f), m.Panel, false);
                 Label(t, "SONAR · LANCE-LEURRE", new Vector3(0f, 0.4f, -0.055f), 0.36f, null, "SONAR · DECOY LAUNCHER");
 
@@ -110,7 +110,7 @@ namespace Abysses.EditorTools
                 root.transform.SetPositionAndRotation(mod.P(-7.16f, 1.3f, mod.Vz * 1.0f), mod.Facing(-1f, 0f));
                 Transform t = root.transform;
                 var station = root.AddComponent<PatchStation>();
-                DeviceMount(m, t, new Vector2(1.04f, 0.94f), 1.3f);
+                DeviceMount(m, t, new Vector2(1.04f, 0.94f), 1.3f, DeviceFamily.Electric, objective);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.98f, 0.88f, 0.06f), m.Panel, false);
                 Label(t, "STANDARD DES CIRCUITS", new Vector3(0f, 0.4f, -0.055f), 0.36f, null, "CIRCUIT SWITCHBOARD");
                 Prim(PrimitiveType.Cube, "Ecran", t, new Vector3(0f, 0.23f, -0.052f), Quaternion.identity, new Vector3(0.9f, 0.27f, 0.004f), m.SlotEmpty, false);

@@ -60,3 +60,7 @@ desktop.ini
 
 # ===== Outils IA locaux =====
 .claude/settings.local.json
+
+# Empreinte de version réseau (régénérée par l’éditeur)
+Projet/Assets/_Project/Resources/AbyssesNetworkVersion.txt
+Projet/Assets/_Project/Resources/AbyssesNetworkVersion.txt.meta

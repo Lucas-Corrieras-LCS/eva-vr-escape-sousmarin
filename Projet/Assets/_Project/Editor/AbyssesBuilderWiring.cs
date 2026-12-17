@@ -41,7 +41,7 @@ namespace Abysses.EditorTools
             var panel = root.AddComponent<WiringPanel>();
             Transform t = root.transform;
 
-            DeviceMount(m, t, new Vector2(0.98f, 0.92f), 1.3f);
+            DeviceMount(m, t, new Vector2(0.98f, 0.92f), 1.3f, DeviceFamily.Electric);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.9f, 0.84f, 0.06f), m.Panel, false);
             Label(t, "TABLEAU DE DÉRIVATION", new Vector3(-0.08f, 0.37f, -0.055f), 0.36f, null, "BYPASS PANEL");
             var progress = new Renderer[WiringPanel.Rounds];
@@ -85,7 +85,7 @@ namespace Abysses.EditorTools
                 stubs[i] = stub;
                 stubRenderers[i] = left;
             }
-            Label(t, "TOUCHER UN FIL = LE COUPER", new Vector3(0f, -0.37f, -0.055f), 0.24f, null, "TOUCH A WIRE = CUT IT");
+            Label(t, "TOUCHER UN FIL = LE COUPER", new Vector3(0f, -0.37f, -0.055f), 0.3f, null, "TOUCH A WIRE = CUT IT");
             LocalOnly(root, mod.Q, localOnly);
 
             ParticleSystem sparks = SparkBurst(m, t, new Vector3(0f, -0.05f, -0.09f));
@@ -109,7 +109,7 @@ namespace Abysses.EditorTools
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(mod.P(RelayWallX, 1.35f, mod.Vz * 3.62f), mod.Facing(0f, mod.Vz));
             Transform t = root.transform;
-            DeviceMount(m, t, new Vector2(0.84f, 0.98f), 1.35f);
+            DeviceMount(m, t, new Vector2(0.84f, 0.98f), 1.35f, DeviceFamily.Document);
             Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.78f, 0.92f, 0.06f), m.Panel, false);
             Label(t, "MANUEL DU CHEF MÉCANICIEN", new Vector3(0f, 0.41f, -0.055f), 0.3f, null, "CHIEF ENGINEER'S MANUAL");
             Prim(PrimitiveType.Cube, "Page", t, new Vector3(0f, -0.03f, -0.052f), Quaternion.identity, new Vector3(0.72f, 0.8f, 0.004f), paperMaterial, false);

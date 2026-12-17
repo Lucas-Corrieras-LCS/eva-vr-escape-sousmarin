@@ -10,24 +10,24 @@ namespace Abysses.Core
     [Serializable]
     public struct AbyssPalette
     {
-        [Tooltip("Teinte au ras du sol (multiplie l'éclairage).")]
+        [Tooltip("Teinte au ras du sol (multiplie l'éclairage sous la bande de jeu).")]
         public Color low;
-        [Tooltip("Teinte en hauteur (multiplie l'éclairage).")]
+        [Tooltip("Teinte au plafond (multiplie l'éclairage au-dessus de la bande de jeu).")]
         public Color high;
         [Tooltip("Couleur du contour lumineux des objets et des plongeurs.")]
         public Color rim;
         [Range(0f, 2f)] public float rimStrength;
         [Tooltip("Grain de texture conservé (0 = aplats lisses, 1 = texture complète ; ~0,7 : style doux qui garde le détail des tôles).")]
         [Range(0f, 1f)] public float grain;
-        [Tooltip("Hauteurs (m) du bas et du haut du dégradé.")]
+        [Tooltip("Bas et haut (m) de la bande en pleine lumière, où sont les énigmes ; le sol et le plafond s'assombrissent autour.")]
         public Vector2 gradientRange;
         [Range(0.5f, 8f)] public float rimPower;
 
         public static AbyssPalette Default => new AbyssPalette
         {
-            low = new Color(0.4f, 0.48f, 0.55f), high = new Color(1f, 1.05f, 1.1f),
+            low = new Color(0.55f, 0.63f, 0.72f), high = new Color(0.85f, 0.92f, 1f),
             rim = new Color(0.35f, 0.85f, 1f), rimStrength = 0.5f, grain = 0.7f,
-            gradientRange = new Vector2(0f, 2.8f), rimPower = 3f,
+            gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f,
         };
     }
 

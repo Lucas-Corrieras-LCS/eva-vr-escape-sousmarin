@@ -37,7 +37,7 @@ namespace Abysses.EditorTools
                 PuzzleObjective objective = Objective(root, 2, mod.Q, "Antidote " + QuadrantNames[mod.Q], "Antidote " + QuadrantNamesEn[mod.Q], "antidote");
                 var mixer = root.AddComponent<AntidoteMixer>();
                 Transform t = root.transform;
-                DeviceMount(m, t, new Vector2(0.86f, 0.92f), 1.3f);
+                DeviceMount(m, t, new Vector2(0.86f, 0.92f), 1.3f, DeviceFamily.Lab);
                 Prim(PrimitiveType.Cube, "Boitier", t, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.8f, 0.86f, 0.06f), m.Panel, false);
                 Label(t, "MÉLANGEUR D'ANTIDOTE", new Vector3(-0.04f, 0.38f, -0.055f), 0.34f, null, "ANTIDOTE MIXER");
                 Renderer lamp = Prim(PrimitiveType.Sphere, "Status", t, new Vector3(0.33f, 0.38f, -0.06f), Quaternion.identity, Vector3.one * 0.045f, m.StatusIdle, false).GetComponent<Renderer>();
@@ -65,7 +65,7 @@ namespace Abysses.EditorTools
                     Text(t, "TexteDose_" + i, new Vector3(x, -0.16f, -0.072f), Quaternion.identity, new Vector2(0.12f, 0.05f), 0.26f, Color.white, false).text = "DOSE";
                 }
                 PokeButtonObject(m, t, "Vider", new Vector3(-0.22f, -0.3f, -0.03f), new Vector2(0.22f, 0.07f), m.PipeRed, mixer, AntidoteMixer.EmptyIndex, null, null, localOnly);
-                ButtonText(t, "VIDER", "EMPTY", new Vector3(-0.22f, -0.3f, -0.072f));
+                ButtonText(t, "VIDER", "EMPTY", new Vector3(-0.22f, -0.3f, -0.072f), light: true);
                 PokeButtonObject(m, t, "Melanger", new Vector3(0.14f, -0.3f, -0.03f), new Vector2(0.36f, 0.07f), m.EmitCyan, mixer, AntidoteMixer.MixIndex, null, null, localOnly);
                 ButtonText(t, "MÉLANGER", "MIX", new Vector3(0.14f, -0.3f, -0.072f));
                 LocalOnly(root, mod.Q, localOnly);
@@ -86,7 +86,7 @@ namespace Abysses.EditorTools
             foreach (Module mod in modules)
             {
                 Transform card = Group("Recette_Q" + mod.Q, parent, mod.P(-7.16f, 1.4f, -2.0f), mod.Facing(-1f, 0f));
-                DeviceMount(m, card, new Vector2(0.56f, 0.56f), 1.4f);
+                DeviceMount(m, card, new Vector2(0.56f, 0.56f), 1.4f, DeviceFamily.Document);
                 Prim(PrimitiveType.Cube, "Fiche", card, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.5f, 0.5f, 0.02f), paperMaterial, false);
                 TextMeshPro text = Text(card, "Texte", new Vector3(0f, 0f, -0.032f), Quaternion.identity, new Vector2(0.46f, 0.46f), 0.2f, new Color(0.1f, 0.09f, 0.08f), true);
                 text.alignment = TextAlignmentOptions.TopLeft;
@@ -136,7 +136,7 @@ namespace Abysses.EditorTools
 
                 // Pupitre d'écoute chez celui qui ÉCOUTE (il lit le rythme et le décrit au frappeur).
                 Transform panel = Group("PupitreEcoute_Q" + listener.Q, parent, listener.P(7.16f, 1.8f, 3.1f), listener.Facing(1f, 0f));
-                DeviceMount(m, panel, new Vector2(0.62f, 0.34f), 1.8f);
+                DeviceMount(m, panel, new Vector2(0.62f, 0.34f), 1.8f, DeviceFamily.Navigation, objectives[side]);
                 Prim(PrimitiveType.Cube, "Boitier", panel, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.56f, 0.28f, 0.06f), m.Panel, false);
                 Prim(PrimitiveType.Cube, "Ecran", panel, new Vector3(0f, 0f, -0.052f), Quaternion.identity, new Vector3(0.52f, 0.24f, 0.004f), m.SlotEmpty, false);
                 TextMeshPro text = Text(panel, "Texte", new Vector3(0f, 0f, -0.056f), Quaternion.identity, new Vector2(0.5f, 0.22f), 0.2f, new Color(0.55f, 1f, 0.8f), true);

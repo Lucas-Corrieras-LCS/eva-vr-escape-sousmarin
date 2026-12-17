@@ -238,6 +238,7 @@ namespace Abysses.EditorTools
             textGo.transform.localPosition = new Vector3(0f, 0.01f, -0.005f);
             var text = textGo.AddComponent<TextMeshPro>();
             text.fontSize = 0.19f;
+            AbyssesFonts.Use(text);
             text.color = new Color(0.45f, 1f, 0.75f);
             text.alignment = TextAlignmentOptions.TopLeft;
             text.textWrappingMode = TextWrappingModes.Normal;
@@ -293,9 +294,62 @@ namespace Abysses.EditorTools
         /// <summary>Applique du mur du fond : ambre et forte en secours, chaude et discrète une fois le courant rétabli.</summary>
         static void EmergencyLight(Light light, bool powered)
         {
-            light.color = powered ? new Color(1f, 0.72f, 0.45f) : new Color(1f, 0.55f, 0.2f);
-            light.intensity = powered ? 1.6f : 2.8f;
-            light.range = powered ? 4f : 7f;
+            light.color = powered ? new Color(1f, 0.72f, 0.45f) : new Color(1f, 0.62f, 0.32f);
+            light.intensity = powered ? 1.6f : 3.4f;
+            light.range = powered ? 4f : 8f;
+        }
+
+        /// <summary>
+        /// Lampe de poste au-dessus de chaque énigme (repérée par l'encadrement posé par <see cref="DeviceMount"/>) :
+        /// réglette ambre et petit spot baké dirigé vers le panneau. Pendant la panne, c'est ce qui guide le regard
+        /// vers les postes ; une fois le courant rétabli, elle reste une lampe de travail discrète. Coût en jeu nul (baké).
+        /// </summary>
+        static void StationLamps(Mats m, Transform root)
+        {
+            var frames = new List<Transform>();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Encadrement") frames.Add(t);
+
+            // Verre chaud et doux : l'ambre des appliques (x2,2) éblouissait à cette distance des yeux.
+            Material glassMaterial = Lit("M_Emit_LampePoste", new Color(0.3f, 0.2f, 0.12f), 0f, 0.5f, new Color(1f, 0.72f, 0.42f) * 0.9f);
+            foreach (Transform frame in frames)
+            {
+                Transform device = frame.parent;
+                Renderer frameRenderer = frame.GetComponent<Renderer>();
+                if (frameRenderer == null) continue;
+                Bounds bounds = frameRenderer.bounds;
+                // Face avant des appareils vers -Z local (voir BuildKeypad).
+                Vector3 front = -device.forward;
+                front.y = 0f;
+                if (front.sqrMagnitude < 0.01f) continue;
+                front.Normalize();
+                Quaternion facing = Quaternion.LookRotation(-front, Vector3.up);
+                Vector3 lampPosition = new Vector3(device.position.x, bounds.max.y + 0.12f, device.position.z) + front * 0.12f;
+
+                GameObject hood = Prim(PrimitiveType.Cube, "LampePoste", root, Vector3.zero, Quaternion.identity, new Vector3(0.24f, 0.035f, 0.1f), m.Frame, false);
+                hood.transform.SetPositionAndRotation(lampPosition, facing);
+                Static(hood);
+                GameObject glass = Prim(PrimitiveType.Cube, "LampePoste_Verre", hood.transform, new Vector3(0f, -0.6f, 0f), Quaternion.identity, new Vector3(0.85f, 0.25f, 0.7f), glassMaterial, false);
+                Static(glass);
+                // Bras jusqu'au mur : la lampe ne flotte plus devant la paroi.
+                GameObject arm = Prim(PrimitiveType.Cube, "LampePoste_Bras", root, Vector3.zero, Quaternion.identity, new Vector3(0.025f, 0.025f, 0.2f), m.Frame, false);
+                arm.transform.SetPositionAndRotation(lampPosition - front * 0.12f, facing);
+                Static(arm);
+
+                var light = new GameObject("LumierePoste").AddComponent<Light>();
+                light.transform.SetParent(root, false);
+                Vector3 lightPosition = lampPosition + Vector3.down * 0.05f + front * 0.04f;
+                light.transform.SetPositionAndRotation(lightPosition, Quaternion.LookRotation(device.position + front * 0.05f - lightPosition, Vector3.up));
+                light.type = LightType.Spot;
+                light.spotAngle = 95f;
+                light.innerSpotAngle = 50f;
+                light.range = 2.4f;
+                light.color = new Color(1f, 0.66f, 0.36f);
+                light.intensity = 1.1f;
+                light.lightmapBakeType = LightmapBakeType.Baked;
+                light.shadows = LightShadows.Soft;
+                light.shadowRadius = 0.05f;
+            }
         }
 
         /// <summary>
@@ -314,7 +368,25 @@ namespace Abysses.EditorTools
             // Ordre d'allumage : module par module, en partant du sas.
             neons.Sort((x, y) => (x.transform.position.x + x.transform.position.z * 40f).CompareTo(y.transform.position.x + y.transform.position.z * 40f));
             foreach (Light light in root.GetComponentsInChildren<Light>(true))
-                if (light.name == "Light") light.enabled = false;
+            {
+                if (light.name != "Light") continue;
+                // Veilleuse de secours sous chaque luminaire : rouge-ambre, faible, bakée. Sans elle, la moitié du module
+                // loin des appliques était noire (illisible sur l'écran LCD du Quest 2) ; la panne reste lisible comme une panne.
+                var veil = new GameObject("VeilleuseSecours").AddComponent<Light>();
+                veil.transform.SetParent(light.transform.parent, false);
+                veil.transform.position = light.transform.position;
+                veil.type = LightType.Point;
+                veil.color = new Color(1f, 0.38f, 0.16f);
+                veil.range = light.range;
+                veil.intensity = light.intensity * 0.42f;
+                veil.lightmapBakeType = LightmapBakeType.Baked;
+                veil.shadows = LightShadows.Soft;
+                veil.shadowRadius = 0.2f;
+                veil.renderingLayerMask = light.renderingLayerMask;
+                light.enabled = false;
+            }
+
+            StationLamps(m, root);
 
             // Éclairage de secours : les appliques du mur du fond passent à l'ambre, plus fort et plus loin (voir EmergencyLight).
             var lamps = new List<Renderer>();
@@ -378,6 +450,7 @@ namespace Abysses.EditorTools
                 foreach (Light light in lights)
                 {
                     if (light.name == "Light") light.enabled = powered;
+                    else if (light.name == "VeilleuseSecours") light.enabled = !powered;
                     else if (light.name == "EmergencyLight") EmergencyLight(light, powered);
                 }
             }

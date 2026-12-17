@@ -9,9 +9,9 @@ using Abysses.Level;
 namespace Abysses.EditorTools
 {
     /// <summary>
-    /// Générateur, partie « direction artistique » : illustration sous-marine sombre, lisse et lumineuse, pensée pour le Quest 2.
-    /// - Matériaux de décor et de personnages passés sur le shader Abysses/Stylized : aplats doux (texture réduite à un
-    ///   grain), dégradé vertical, contour lumineux ; plus de normal maps ni de reflets (moins coûteux que le Lit).
+    /// Générateur, partie « direction artistique ». Depuis le 2026-12-17 : rendu réaliste (shader Abysses/Realistic,
+    /// textures complètes, normal maps, reflets des sondes) à la place de l'« illustration » à aplats et contours lumineux.
+    /// - Matériaux de décor et de personnages passés sur le shader Abysses/Realistic (voir <see cref="Stylize"/>).
     /// - Une palette sombre par étage (bleu-vert, rouge sourd, vert d'eau, violet bioluminescent) : seuls les éléments
     ///   importants brillent.
     /// - « Faux bloom » : halos additifs tournés vers le joueur autour des lampes (aucun post-traitement).
@@ -25,21 +25,22 @@ namespace Abysses.EditorTools
         static Material styleVisor, styleBeam;
         static readonly Dictionary<Color, Material> haloMaterials = new Dictionary<Color, Material>();
 
-        // Palettes : teinte au sol / en hauteur, contour lumineux. Sombres : le noir domine, la lumière raconte.
+        // Palettes : teinte au sol / au plafond, contour lumineux. Pleine lumière dans la bande des énigmes (gradientRange,
+        // 0,8 à 1,9 m) : l'ambiance sombre vient du sol, du plafond, du brouillard et des fonds, jamais de la zone de jeu.
         static readonly AbyssPalette[] FloorPalettes =
         {
             // Étage 1 — Habitat : bleu-vert profond, contours cyan.
-            new AbyssPalette { low = new Color(0.28f, 0.36f, 0.45f), high = new Color(0.92f, 1f, 1.08f), rim = new Color(0.3f, 0.85f, 1f),
-                rimStrength = 0.55f, grain = 0.7f, gradientRange = new Vector2(0f, 2.8f), rimPower = 3f },
+            new AbyssPalette { low = new Color(0.55f, 0.63f, 0.72f), high = new Color(0.8f, 0.88f, 0.95f), rim = new Color(0.3f, 0.85f, 1f),
+                rimStrength = 0.55f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
             // Étage 2 — Laboratoires : rouge sourd, contours orangés.
-            new AbyssPalette { low = new Color(0.28f, 0.18f, 0.18f), high = new Color(0.9f, 0.78f, 0.76f), rim = new Color(1f, 0.42f, 0.28f),
-                rimStrength = 0.45f, grain = 0.7f, gradientRange = new Vector2(0f, 2.8f), rimPower = 3f },
+            new AbyssPalette { low = new Color(0.6f, 0.47f, 0.46f), high = new Color(0.85f, 0.76f, 0.74f), rim = new Color(1f, 0.42f, 0.28f),
+                rimStrength = 0.45f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
             // Étage 3 — Ballasts : vert d'eau, contours turquoise.
-            new AbyssPalette { low = new Color(0.22f, 0.36f, 0.38f), high = new Color(0.9f, 1.02f, 1f), rim = new Color(0.3f, 1f, 0.82f),
-                rimStrength = 0.5f, grain = 0.7f, gradientRange = new Vector2(0f, 2.8f), rimPower = 3f },
+            new AbyssPalette { low = new Color(0.5f, 0.63f, 0.64f), high = new Color(0.8f, 0.9f, 0.88f), rim = new Color(0.3f, 1f, 0.82f),
+                rimStrength = 0.5f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
             // Étage 4 — Cœur : presque noir, bioluminescence violette et cyan.
-            new AbyssPalette { low = new Color(0.16f, 0.13f, 0.28f), high = new Color(0.7f, 0.74f, 0.95f), rim = new Color(0.75f, 0.35f, 1f),
-                rimStrength = 0.65f, grain = 0.65f, gradientRange = new Vector2(0f, 3.2f), rimPower = 2.6f },
+            new AbyssPalette { low = new Color(0.42f, 0.38f, 0.62f), high = new Color(0.72f, 0.75f, 0.94f), rim = new Color(0.75f, 0.35f, 1f),
+                rimStrength = 0.65f, grain = 0.65f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 2.6f },
         };
 
         static readonly Color[] ShaftColors =
@@ -49,26 +50,36 @@ namespace Abysses.EditorTools
 
         // ------------------------------------------------------------------ Matériaux
 
-        /// <summary>Passe un matériau de décor sur le shader stylisé, avec une couleur d'aplat retravaillée.</summary>
-        /// <param name="rim">Force du contour lumineux (0 = aucun, 1 = personnages).</param>
+        const string RealisticShader = "Abysses/Realistic";
+
+        /// <summary>
+        /// Passe un matériau Lit sur le shader réaliste allégé (Abysses/Realistic) en gardant tout ce que le Lit portait :
+        /// couleur, texture, normal map, lissé, métallique, émission. (Avant : shader « illustration », aplats et contours
+        /// lumineux, jugé trop cartoon au casque.) Le paramètre <paramref name="color"/> de l'ancienne DA est ignoré.
+        /// </summary>
+        /// <param name="rim">≥ 1 : plongeurs (léger liseré pour les deviner dans le noir) ; sinon aucun.</param>
         static void Stylize(Material material, Color color, float rim = 0.3f)
         {
             if (material == null) return;
-            Shader shader = Shader.Find(StylizedShader);
+            Shader shader = Shader.Find(RealisticShader);
             if (shader == null)
             {
-                Debug.LogError("[Abysses] Shader " + StylizedShader + " introuvable.");
+                Debug.LogError("[Abysses] Shader " + RealisticShader + " introuvable.");
                 return;
             }
+            float metallic = material.HasProperty("_Metallic") ? material.GetFloat("_Metallic")
+                : material.HasProperty("_SpecColor") ? material.GetColor("_SpecColor").r : 0f;
             bool emissive = material.IsKeywordEnabled("_EMISSION");
             Color emission = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
+            Texture normal = material.HasProperty("_BumpMap") ? material.GetTexture("_BumpMap") : null;
             material.shader = shader;
-            material.SetColor("_BaseColor", color);
-            // Pas de reflets (aucun mot-clé spéculaire) : l'alpha de la couleur spéculaire dose le contour lumineux.
-            material.SetColor("_SpecColor", new Color(0f, 0f, 0f, rim));
-            material.SetTexture("_BumpMap", null);
-            foreach (string keyword in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_SPECULAR_SETUP", "_SPECULAR_COLOR", "_SPECGLOSSMAP" })
+            float smoothness = material.HasProperty("_Smoothness") ? material.GetFloat("_Smoothness") : 0.4f;
+            // Données du shader réaliste : r = métallique, g = lissé, a = liseré (plongeurs seulement).
+            material.SetColor("_SpecColor", new Color(metallic, smoothness, 0f, rim >= 1f ? 0.6f : 0f));
+            foreach (string keyword in new[] { "_METALLICSPECGLOSSMAP", "_SPECULAR_SETUP", "_SPECULAR_COLOR", "_SPECGLOSSMAP" })
                 material.DisableKeyword(keyword);
+            if (normal != null) material.EnableKeyword("_NORMALMAP");
+            else material.DisableKeyword("_NORMALMAP");
             if (emissive)
             {
                 material.EnableKeyword("_EMISSION");
@@ -97,6 +108,7 @@ namespace Abysses.EditorTools
             Stylize(m.PipeGrey, new Color(0.34f, 0.4f, 0.45f), 0.6f);
             Stylize(m.PipeYellow, new Color(0.95f, 0.66f, 0.12f), 0.6f);
             Stylize(m.PipeRed, new Color(0.62f, 0.1f, 0.08f), 0.6f);
+            Stylize(m.PipeOxide, new Color(0.36f, 0.12f, 0.09f), 0.25f);
             Stylize(m.Brass, new Color(0.88f, 0.62f, 0.3f), 0.8f);
 
             // Personnages : combinaison bleu nuit, lisse, que le contour lumineux détache du fond ; peinture du joueur lumineuse.
@@ -119,7 +131,14 @@ namespace Abysses.EditorTools
             // Visière éclairée de l'intérieur : on devine le plongeur dans le noir.
             styleVisor = Lit("M_VisorGlow", new Color(0.02f, 0.05f, 0.07f), 0f, 0.9f, new Color(0.2f, 0.65f, 0.75f) * 0.4f);
             // Faisceau de la lampe frontale (additif, très léger), visible par les coéquipiers.
-            styleBeam = Additive("M_HeadlampBeam", "Universal Render Pipeline/Unlit", new Color(1f, 0.9f, 0.7f, 0.07f), fx.ShaftGradient);
+            // Shader dédié : le faisceau s'estompe sur ses bords et disparaît à moins d'un mètre de l'œil (voir AbyssesBeam.shader).
+            styleBeam = GetOrCreate("M_HeadlampBeam", "Abysses/Beam");
+            styleBeam.SetColor("_BaseColor", new Color(1f, 0.9f, 0.7f, 0.09f));
+            styleBeam.SetTexture("_BaseMap", fx.ShaftGradient);
+            styleBeam.SetFloat("_NearFade", 1f);
+            styleBeam.SetFloat("_EdgePower", 1.5f);
+            styleBeam.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(styleBeam);
         }
 
         // ------------------------------------------------------------------ Passe d'étage
@@ -152,7 +171,7 @@ namespace Abysses.EditorTools
             p.FindPropertyRelative("rimPower").floatValue = palette.rimPower;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            GlowHalos(root, floorIndex);
+            // Halos « faux bloom » retirés : des quads tournés vers la tête qui « nagent » en stéréo et faisaient dessin animé.
             // Les rayons intérieurs sous les hublots faisaient de grands triangles plats vus de biais : retirés.
             // La lumière qui tombe dans l'eau est désormais dehors (voir OceanLife).
         }

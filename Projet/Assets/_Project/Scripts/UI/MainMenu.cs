@@ -64,6 +64,7 @@ namespace Abysses.UI
 
         ConnectionManager connection;
         TMP_Text startLabel;
+        LocalizedText leaveLabel;
         TMP_Text easyLabel;
         TMP_Text languageLabel;
         InputAction toggleAction;
@@ -85,6 +86,7 @@ namespace Abysses.UI
             toggleAction.AddBinding("<Keyboard>/m");
             toggleAction.performed += OnToggle;
             startLabel = startButton.GetComponentInChildren<TMP_Text>(true);
+            leaveLabel = leaveButton.GetComponentInChildren<LocalizedText>(true);
             if (easyButton != null) easyLabel = easyButton.GetComponentInChildren<TMP_Text>(true);
             if (languageButton != null) languageLabel = languageButton.GetComponentInChildren<TMP_Text>(true);
         }
@@ -260,7 +262,16 @@ namespace Abysses.UI
             if (ipText != null) ipText.text = ipEntry + "<color=#5FD3F0>_</color>";
             if (ipConfirmButton != null)
                 ipConfirmButton.interactable = System.Net.IPAddress.TryParse(ipEntry, out _) && ipEntry.Split('.').Length == 4;
-            onlineGroup.SetActive(Online);
+            // Pendant une recherche ou une connexion, le bouton « Annuler » reste disponible (avant : aucun bouton,
+            // on restait bloqué jusqu'à la fin du délai).
+            bool connecting = connection.State == ConnectionState.Connecting;
+            onlineGroup.SetActive(Online || connecting);
+            recenterButton.gameObject.SetActive(Online);
+            if (leaveLabel != null)
+            {
+                if (connecting) leaveLabel.Set("Annuler", "Cancel");
+                else leaveLabel.Set("Quitter la partie", "Leave the game");
+            }
             if (statusDot != null)
                 statusDot.color = connection.State switch
                 {

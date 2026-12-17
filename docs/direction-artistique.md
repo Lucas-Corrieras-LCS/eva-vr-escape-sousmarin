@@ -1,5 +1,20 @@
 # Direction artistique : « illustration sous-marine », version sombre
 
+> **Mise à jour du 2026-12-17 (branche `feat/realisme-reseau-enigmes`) : passe réaliste.** Retour des tests : trop
+> « dessin animé », trop carré, pas assez propre, et ça donnait vite mal au cœur. Ce qui a changé :
+>
+> | Avant | Maintenant |
+> |-------|------------|
+> | Shader `Abysses/Stylized` : texture adoucie, dégradé de palette, contour lumineux sur tous les objets | Shader `Abysses/Realistic` : texture et relief (normal map) complets, métal et brillance par matériau, **reflets de l'environnement** (sondes de réflexion), contour réduit à un léger liseré sur les objets d'énigme |
+> | Caustiques animées projetées au sol et aux murs de l'étage 1 (10 images/s) | **Retirées** : un motif qui bouge sur toutes les surfaces fatigue vite en VR. La lumière froide vient maintenant des hublots (lueurs bakées, coût nul en jeu) |
+> | Halos tournés vers le joueur autour des lampes | Retirés (ils « nageaient » en stéréo) |
+> | Néons qui grésillent toutes les 3 à 10 s | Toutes les 7 à 16 s, en rafales plus courtes et plus douces |
+> | Récif de l'étage 1 aux couleurs bonbon | Couleurs ternes et bleutées (à -200 m l'eau a déjà absorbé les rouges) |
+> | Jaune vif des conduites et rambardes | Jaune de sécurité passé |
+> | Murs nus entre les énigmes | **Équipements muraux** sur les 4 étages : boîtiers électriques et leur gaine, manomètres, extincteurs, bouteilles d'O₂, grilles de ventilation, trousses de secours, interphones, signalétique propre à chaque étage (≈ 50 objets par étage, posés automatiquement sans gêner énigmes, hublots et passages, fusionnés par matériau : ~10 appels de rendu par étage) |
+>
+> Le reste de ce document décrit la version stylisée d'origine (palettes d'étage, vie derrière les hublots, surface), toujours valable pour les ambiances.
+
 > Branche `feat/da-stylisee` (2026-11-26). Inspirations d'ambiance seulement (aplats doux, lumière qui raconte, silhouettes lisibles) : aucun élément repris d'œuvres existantes.
 
 ## L'idée

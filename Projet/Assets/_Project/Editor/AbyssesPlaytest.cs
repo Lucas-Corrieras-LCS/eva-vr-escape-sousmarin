@@ -66,6 +66,9 @@ namespace Abysses.EditorTools
         [MenuItem("Abysses/Tests/Partie à 2 + pupitre (client Mac compilé)", priority = 81)]
         public static void RunMulti() => Launch("multi");
 
+        [MenuItem("Abysses/Tests/Connexion en ligne à 2 (client Mac compilé)", priority = 84)]
+        public static void RunOnline() => Launch("online");
+
         [MenuItem("Abysses/Tests/Compiler le client de test Mac", priority = 82)]
         public static void BuildClient()
         {
@@ -119,7 +122,7 @@ namespace Abysses.EditorTools
             savedLeaderboard = PlayerPrefs.GetString(LeaderboardKey, "");
             Application.logMessageReceived += OnLog;
             HintSystem.MessageReceived += OnHint;
-            routine = mode == "multi" ? Multi() : Solo();
+            routine = mode == "multi" ? Multi() : mode == "online" ? Online() : Solo();
             EditorApplication.update += Tick;
         }
 
@@ -224,7 +227,7 @@ namespace Abysses.EditorTools
             }
 
             var report = new StringBuilder();
-            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : "solo"));
+            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : mode == "online" ? "connexion en ligne à 2" : "solo"));
             report.AppendLine();
             report.AppendLine($"> {DateTime.Now:yyyy-MM-dd HH:mm} · Unity {Application.unityVersion} · *Abysses → Tests*. ");
             report.AppendLine("> Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.");
@@ -544,6 +547,35 @@ namespace Abysses.EditorTools
         }
 
         /// <summary>Étage 1 : code frappé — un rythme faux, puis le bon (coups simulés côté serveur, avec leurs pauses).</summary>
+        /// <summary>
+        /// Étage 1 : digicode à glyphes — les symboles affichés tels quels (ordre de lecture) sont refusés, la saisie selon la
+        /// règle de la plaque (d'abord les B, puis les A) ouvre. Joué par de vrais appuis sur le digicode du module 0.
+        /// </summary>
+        static IEnumerator GlyphKeypad()
+        {
+            CodeKeypad keypad = Object.FindObjectsByType<CodeKeypad>(FindObjectsSortMode.None).FirstOrDefault(k => k.name == "Keypad_Q0");
+            Check(keypad != null && keypad.Code.Value >= 0, "Digicode à glyphes : code tiré par le serveur");
+            if (keypad == null || keypad.Code.Value < 0) yield break;
+            PuzzleObjective objective = Field<PuzzleObjective>(keypad, "objective");
+            int code = keypad.Code.Value;
+            int marksB = 0;
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) if (CodeKeypad.IsMarkedB(code, i)) marksB++;
+            Check(marksB == 2 && !CodeKeypad.IsMarkedB(code, 0) | !CodeKeypad.IsMarkedB(code, 1), "Digicode : 2 marques B, l'ordre de saisie diffère de l'ordre affiché");
+            TMPro.TMP_Text[] marks = Object.FindObjectsByType<CodeDisplay>(FindObjectsSortMode.None)
+                .Where(d => Field<CodeKeypad>(d, "keypad") == keypad).SelectMany(d => Field<TMPro.TMP_Text[]>(d, "marks")).ToArray();
+            Check(marks.Length >= 4 && marks.All(t => t.text == "A" || t.text == "B"), "Digicode : marques A/B affichées sous les symboles du code");
+            if (objective.Solved.Value) yield break;
+
+            // Recopie naïve, dans l'ordre affiché : refusée.
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) keypad.Press(CodeKeypad.SymbolAt(code, i));
+            yield return Wait(0.6f);
+            Check(!objective.Solved.Value, "Digicode : symboles recopiés dans l'ordre affiché → refusé");
+            yield return Wait(1f);
+            int expected = CodeKeypad.ExpectedEntry(code);
+            for (int i = 0; i < CodeKeypad.CodeLength; i++) keypad.Press(CodeKeypad.SymbolAt(expected, i));
+            yield return Until(() => objective.Solved.Value, 3f, "Digicode : d'abord les B, puis les A → ouvert");
+        }
+
         static IEnumerator KnockedCode()
         {
             KnockCode code = Object.FindObjectsByType<KnockCode>(FindObjectsSortMode.None).FirstOrDefault(c => c.ObjectiveOf(0).Quadrant == 0 || c.ObjectiveOf(1).Quadrant == 0);
@@ -756,6 +788,7 @@ namespace Abysses.EditorTools
 
             if (checkLostItem) yield return Wiring();
             yield return KnockedCode();
+            yield return GlyphKeypad();
 
             // Comme en vrai, le plongeur est aux leviers (hors de sa cabine) quand le courant revient.
             Transform rig = LocalRig.Instance.transform;
@@ -880,6 +913,31 @@ namespace Abysses.EditorTools
         }
 
         static NetworkPlayer PlayerIn(int quadrant) => NetworkPlayer.All.FirstOrDefault(p => p.Quadrant.Value == quadrant);
+
+        /// <summary>
+        /// En ligne (services Unity, Relay) : l'éditeur cherche une équipe et, n'en trouvant pas, crée la session ; le client Mac
+        /// la trouve par la recherche filtrée (même version, plongée pas commencée) et s'y connecte par le relais.
+        /// </summary>
+        static IEnumerator Online()
+        {
+            yield return Wait(2f);
+            DisableGamepad();
+            ConnectionManager connection = ConnectionManager.Instance;
+            connection.JoinOnline();
+            yield return Until(() => connection.State == ConnectionState.Online || connection.State == ConnectionState.Failed, 45f, "Éditeur : session en ligne obtenue");
+            Check(connection.State == ConnectionState.Online && NetworkManager.Singleton.IsHost, "Éditeur : aucune équipe en attente → il crée la session et l'héberge (Relay) — " + connection.Status.Replace("\n", " "));
+            if (connection.State != ConnectionState.Online) yield break;
+
+            Check(StartClient("client_en_ligne", "-abysses-join-online -abysses-player") != null, "Client Mac lancé (« En ligne »)");
+            yield return Until(() => NetworkPlayer.All.Count == 2, 90f, "Client Mac : équipe trouvée par la recherche, connecté par le relais");
+            yield return Until(() => (State.ReadyMask.Value & 3) == 3, 20f, "Les 2 plongeurs détectés dans leur cabine");
+            // Ancien bug : 25 s après la connexion, l'hôte et le client se coupaient eux-mêmes (« délai du relais dépassé »).
+            yield return Wait(32f);
+            Check(connection.State == ConnectionState.Online && NetworkPlayer.All.Count == 2, "Toujours connectés 30 s plus tard (plus de coupure au délai du relais)");
+            State.RequestStartRpc();
+            yield return Until(() => Phase(GamePhase.Playing, 1), 40f, "Plongée en ligne → étage 1");
+            Check(NetworkPlayer.All.Count == 2, "Les 2 plongeurs sont à l'étage 1");
+        }
 
         static IEnumerator Multi()
         {

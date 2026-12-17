@@ -184,6 +184,7 @@ namespace Abysses.EditorTools
                 go.transform.localRotation = Quaternion.Euler(50f, 0f, 0f);
                 var text = go.AddComponent<TextMeshPro>();
                 text.fontSize = 0.2f;
+                AbyssesFonts.Use(text);
                 text.alignment = TextAlignmentOptions.Center;
                 text.color = new Color(0.8f, 0.95f, 1f);
                 text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -208,6 +209,7 @@ namespace Abysses.EditorTools
             textGo.transform.localPosition = new Vector3(0f, 1.5f, 0.005f);
             var text = textGo.AddComponent<TextMeshPro>();
             text.fontSize = 0.55f;
+            AbyssesFonts.Use(text);
             text.alignment = TextAlignmentOptions.Center;
             text.color = new Color(0.5f, 0.95f, 1f);
             text.textWrappingMode = TextWrappingModes.Normal;
@@ -323,6 +325,7 @@ namespace Abysses.EditorTools
             faceGo.transform.localPosition = new Vector3(0f, 0f, -0.005f);
             var face = faceGo.AddComponent<TextMeshPro>();
             face.fontSize = 0.075f;
+            AbyssesFonts.Use(face);
             face.alignment = TextAlignmentOptions.Center;
             face.textWrappingMode = TextWrappingModes.NoWrap;
             face.text = "SURFACE\nO2 --:--\n--:--";
@@ -337,6 +340,7 @@ namespace Abysses.EditorTools
             textGo.transform.SetParent(panel, false);
             var message = textGo.AddComponent<TextMeshPro>();
             message.fontSize = 0.12f;
+            AbyssesFonts.Use(message);
             message.color = new Color(1f, 0.88f, 0.55f);
             message.alignment = TextAlignmentOptions.Center;
             message.textWrappingMode = TextWrappingModes.Normal;
@@ -355,6 +359,7 @@ namespace Abysses.EditorTools
             menuLabelGo.transform.localPosition = new Vector3(0.042f, 0.024f, -0.004f);
             var menuLabel = menuLabelGo.AddComponent<TextMeshPro>();
             menuLabel.fontSize = 0.05f;
+            AbyssesFonts.Use(menuLabel);
             menuLabel.alignment = TextAlignmentOptions.Center;
             menuLabel.textWrappingMode = TextWrappingModes.NoWrap;
             menuLabel.color = new Color(1f, 0.85f, 0.5f);

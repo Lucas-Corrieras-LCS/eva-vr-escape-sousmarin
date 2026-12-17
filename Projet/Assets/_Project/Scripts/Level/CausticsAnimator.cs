@@ -14,7 +14,7 @@ namespace Abysses.Level
         [SerializeField] Texture2D[] frames;
         [SerializeField, Min(1f)] float framesPerSecond = 10f;
         [Tooltip("Taille d'un motif au sol (m).")]
-        [SerializeField, Min(0.5f)] float patternSize = 3.5f;
+        [SerializeField, Min(0.5f)] float patternSize = 4.5f;
         [Tooltip("Dérive du motif (m/s), comme un courant.")]
         [SerializeField] Vector2 drift = new Vector2(0.12f, 0.05f);
 

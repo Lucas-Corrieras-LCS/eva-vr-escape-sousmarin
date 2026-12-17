@@ -19,7 +19,7 @@ Le pupitre du maître du jeu (PC) peut aussi héberger ou rejoindre. Bouton *Rej
 
 Il faut Internet sur chaque casque. Le premier qui appuie crée la session ; les suivants la rejoignent par le relais Unity.
 
-- Une seule équipe à la fois : toutes les parties en ligne partagent le même nom de session.
+- Le casque cherche une équipe **qui attend encore en surface, avec la même version du jeu** ; s'il n'en trouve pas, il crée la session. Une partie déjà plongée n'apparaît plus dans la recherche.
 - Le jeu tente 3 fois d'obtenir la session. Sans réponse de l'hôte en 25 s, il abandonne et propose le réseau local.
 - Diagnostic des services : *Abysses → Tests → Diagnostic du mode en ligne* (résultat dans `docs/diagnostic-en-ligne.md`).
 
@@ -34,3 +34,16 @@ Il faut Internet sur chaque casque. Le premier qui appuie crée la session ; les
 | Impossible de rejoindre à la main | Adresse de l'hôte inconnue | L'hôte affiche son IP dans le menu |
 
 Tests : partie à 2 + pupitre (le 2e plongeur trouve l'hôte par la découverte réseau local, coupure et reconnexion comprises) et partie solo, toutes deux réussies ; services en ligne vérifiés (authentification, sessions, Relay).
+
+## Ce qui a été corrigé le 2026-12-17
+
+| Symptôme | Cause | Correction |
+|----------|-------|------------|
+| En ligne : tout le monde se fait couper environ 25 s après avoir rejoint | La connexion au relais aboutissait *pendant* l'attente de la session ; le code repassait ensuite en « Connexion au relais… » et son délai de 25 s coupait la partie | Si Netcode est déjà connecté au retour de la session, on reste « En ligne » |
+| En ligne : impossible de rejoindre, ou on tombe sur une autre équipe | Un seul nom de session pour toutes les parties : une session laissée par un casque éteint, ou une équipe en pleine partie, bloquait les suivants | Recherche filtrée (même version, plongée pas commencée, place libre) ou création ; l'hôte supprime sa session en partant ; la session se ferme à la recherche dès que la plongée part |
+| Échec muet quand un casque a un vieil APK | Netcode refuse la connexion sans motif lisible | Empreinte de version du build (code + prefabs réseau) dans l'annonce LAN et la session en ligne : « version différente, installez le même APK » |
+| Réseau local : bloqué une minute sur « Connexion… », sans bouton | 60 essais de connexion d'1 s par défaut, aucun bouton pendant la recherche | 10 essais (10 s), message « l'hôte X ne répond pas » ; bouton **Annuler** pendant la recherche et la connexion |
+| Réseau local : on rejoint une partie complète ou commencée, puis refus | L'annonce ne disait rien de l'état de la partie | L'annonce porte joueurs / places / plongée commencée ; le casque continue de chercher et explique pourquoi il ignore un hôte |
+| À-coups dans le menu pendant la recherche | ~1 000 sondes envoyées dans la même image chaque seconde | Sondes étalées sur plusieurs images (96 par image) |
+
+Tests : *Abysses → Tests → Partie à 2 + pupitre* (86/86, réseau local) et *Connexion en ligne à 2* (nouveau, 8/8 : session créée, client trouvé par la recherche, toujours connectés après 30 s, plongée à 2).
