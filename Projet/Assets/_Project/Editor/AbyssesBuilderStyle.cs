@@ -94,8 +94,10 @@ namespace Abysses.EditorTools
             // Décor : aplats doux et sombres (contour discret), accents de couleur francs sur les objets (contour marqué).
             Stylize(m.Hull, new Color(0.32f, 0.4f, 0.48f), 0.2f);
             Stylize(m.HullDark, new Color(0.12f, 0.15f, 0.2f), 0.25f);
+            Stylize(m.CabinHull, new Color(0.32f, 0.4f, 0.48f), 0.2f);
             Stylize(m.Ceiling, new Color(0.16f, 0.2f, 0.26f), 0.1f);
             Stylize(m.Floor, new Color(0.2f, 0.26f, 0.32f), 0.1f);
+            Stylize(m.Puddle, new Color(0.2f, 0.26f, 0.32f), 0.1f);
             Stylize(m.HullLab, new Color(0.46f, 0.42f, 0.4f), 0.2f);
             Stylize(m.LabTile, new Color(0.5f, 0.58f, 0.6f), 0.15f);
             Stylize(m.Locker, new Color(0.22f, 0.42f, 0.52f), 0.55f);
@@ -117,7 +119,8 @@ namespace Abysses.EditorTools
             {
                 Stylize(m.AvatarPaint[i], QuadrantColors[i], 1f);
                 m.AvatarPaint[i].EnableKeyword("_EMISSION");
-                m.AvatarPaint[i].SetColor("_EmissionColor", QuadrantColors[i] * 0.55f);
+                // 0,38 : la couleur du joueur reste lisible dans le noir (avec le liseré), sans l'aplat fluo « jouet » de l'ancien 0,55.
+                m.AvatarPaint[i].SetColor("_EmissionColor", QuadrantColors[i] * 0.38f);
                 EditorUtility.SetDirty(m.AvatarPaint[i]);
             }
             // Surface : îles, rochers, phare dans le même style doux (aplats, contour lumineux chaud).

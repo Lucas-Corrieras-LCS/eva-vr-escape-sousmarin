@@ -7,6 +7,26 @@
 
 Les **3 étages se jouent de bout en bout**, de la surface jusqu'à la remontée finale, **en solo et à 2 joueurs** dans l'éditeur. Console sans erreur ; seul avertissement : les manettes *simulées* de l'éditeur ne savent pas vibrer (sans conséquence sur le Quest).
 
+## Mise à jour du 2026-12-17 (soir) — passe visuelle, branche `feat/passe-visuelle`
+
+Partie de `fix/audit-robustesse`. Élément par élément, à partir des captures (`docs/captures/`, 3 nouvelles vues de cabine) :
+
+| Élément | Avant | Après |
+|---------|-------|-------|
+| Tous les cylindres et sphères | primitives Unity à facettes (Etage2 : 456 cylindres, 192 sphères de 768 triangles) | maillages lisses biseautés, nombre de côtés selon le rayon réel (10 à 36), sphères allégées |
+| Cabine | murs en carrelage 50 × 25 cm, hublot « bouée » | tôle en panneaux 1,2 × 0,6 m, hublot à collerette d'acier, lèvre en laiton, joint et 24 boulons, ceintures de renfort |
+| Hublots ronds de l'étage 1 | cadre noir + joint = pneu accroché au mur | lèvre en laiton et couronne de boulons sur les deux faces |
+| Étage 4 | liserés au sol et anneau de bobine rose fluo (« boîte de nuit ») | failles bioluminescentes bleu-vert en segments irréguliers (`M_Emit_Abysse`), même teinte en haut de la bobine |
+| Luminaires de plafond | aplat lumineux « dalle de bureau » | grille de protection (longerons, barreaux, embouts), un maillage partagé |
+| Cuves du labo | couvercle = disque noir | acier brossé, bride et 8 boulons |
+| Flaques (étages 1 à 3) | disque noir parfait | 3 ellipses irrégulières, disque plat (le cylindre écrasé donnait sa lightmap à la tranche enterrée : noir) |
+| Algues des hublots océan | lattes vertes droites | rubans ondulés qui s'affinent, feuilles alternées (3 variantes) |
+| Potence de surface | montants plantés dans le pont, gros cylindre noir | platines boulonnées, tambour d'acier entre deux joues |
+| Rayon final (étage 4) | triangle blanc plat | 3 cônes emboîtés : bord doux, cœur plus dense |
+| Plongeurs | membres de 8,5 / 12 cm, peinture fluo | 12 / 15 cm (combinaison), lueur de la peinture 0,55 → 0,38 |
+
+Tests : solo 113/113, 2 + pupitre 92/92 (client Mac recompilé), ergonomie 505/505, 0 erreur de console. Bake des 4 étages OK. **À vérifier au casque** : FPS (davantage de sommets sur les cylindres, quelques objets de plus par luminaire) et lisibilité des plongeurs dans le noir avec la lueur réduite.
+
 ## Mise à jour du 2026-12-17 (après-midi) — audit, branche `fix/audit-robustesse`
 
 Partie de `feat/audit-visuel-p0` (passe visuelle de Jeremy, elle-même basée sur `feat/realisme-reseau-enigmes`).

@@ -359,12 +359,24 @@ namespace Abysses.EditorTools
         {
             const float height = 5.1f, back = 2.1f;
             foreach (float x in new[] { -0.6f, 0.6f })
+            {
                 Prim(PrimitiveType.Cube, "Montant", deck, cabin + new Vector3(x, height / 2f, -back), Quaternion.identity, new Vector3(0.22f, height, 0.22f), m.PipeYellow, false);
+                // Platine boulonnée au pont : le montant ne sort plus du sol comme un piquet.
+                Prim(PrimitiveType.Cube, "Platine", deck, cabin + new Vector3(x, 0.015f, -back), Quaternion.identity, new Vector3(0.42f, 0.03f, 0.42f), m.Frame, false);
+                for (int b = 0; b < 4; b++)
+                {
+                    float bx = (b % 2 == 0 ? -1f : 1f) * 0.15f, bz = (b < 2 ? -1f : 1f) * 0.15f;
+                    Prim(PrimitiveType.Cylinder, "Boulon", deck, cabin + new Vector3(x + bx, 0.04f, -back + bz), Quaternion.identity, new Vector3(0.04f, 0.012f, 0.04f), m.PipeGrey, false);
+                }
+            }
             Prim(PrimitiveType.Cube, "Traverse", deck, cabin + new Vector3(0f, height - 0.1f, -back), Quaternion.identity, new Vector3(1.44f, 0.22f, 0.26f), m.PipeYellow, false);
             Prim(PrimitiveType.Cube, "Fleche", deck, cabin + new Vector3(0f, height + 0.1f, -back / 2f), Quaternion.identity, new Vector3(0.26f, 0.3f, back + 0.4f), m.PipeYellow, false);
             Prim(PrimitiveType.Cube, "Hauban", deck, cabin + new Vector3(0f, height - 0.9f, -back + 0.45f), Quaternion.Euler(-50f, 0f, 0f), new Vector3(0.12f, 1.9f, 0.12f), m.PipeYellow, false);
             Prim(PrimitiveType.Cylinder, "Poulie", deck, cabin + new Vector3(0f, height - 0.15f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.36f, 0.06f, 0.36f), m.Frame, false);
-            Prim(PrimitiveType.Cylinder, "Treuil", deck, cabin + new Vector3(0f, 1.1f, -back - 0.05f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.5f, 0.45f, 0.5f), m.Frame, false);
+            // Tambour d'acier entre deux joues peintes (avant : un gros cylindre noir posé sur une caisse).
+            Prim(PrimitiveType.Cylinder, "Treuil", deck, cabin + new Vector3(0f, 1.1f, -back - 0.05f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.44f, 0.42f, 0.44f), m.PipeGrey, false);
+            foreach (float x in new[] { -0.43f, 0.43f })
+                Prim(PrimitiveType.Cylinder, "Joue", deck, cabin + new Vector3(x, 1.1f, -back - 0.05f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.56f, 0.025f, 0.56f), m.PipeYellow, false);
             Prim(PrimitiveType.Cube, "Moteur", deck, cabin + new Vector3(0f, 0.45f, -back - 0.05f), Quaternion.identity, new Vector3(1.0f, 0.9f, 0.6f), m.HullDark, false);
             Prim(PrimitiveType.Cube, "Bande", deck, cabin + new Vector3(0f, 0.75f, -back + 0.26f), Quaternion.identity, new Vector3(1.0f, 0.12f, 0.01f), m.Hazard, false);
 

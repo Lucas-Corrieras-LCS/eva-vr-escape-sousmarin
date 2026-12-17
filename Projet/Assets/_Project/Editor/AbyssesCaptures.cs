@@ -47,6 +47,10 @@ namespace Abysses.EditorTools
                     new View("etage1_verrou", new Vector3(8.5f, 1.5f, 6.4f), new Vector3(8.5f, 1.3f, 7.62f)),
                     // Pupitre d'écoute du code frappé, côté ORANGE de la cloison commune avec CYAN.
                     new View("etage1_frappe", new Vector3(13.3f, 1.6f, 7.1f), new Vector3(14.66f, 1.7f, 7.1f)),
+                    // Cabine du module ORANGE (centre 7,5 ; 4, porte vers +z) : façade, hublot de près, intérieur.
+                    new View("cabine_porte", new Vector3(5.6f, 1.7f, 7.3f), new Vector3(7.5f, 1.35f, 4f)),
+                    new View("cabine_hublot", new Vector3(5.0f, 1.6f, 3.1f), new Vector3(7.5f, 1.45f, 4.1f)),
+                    new View("cabine_interieur", new Vector3(7.6f, 1.6f, 4.95f), new Vector3(6.2f, 1.35f, 3.4f)),
                 }
             },
             {

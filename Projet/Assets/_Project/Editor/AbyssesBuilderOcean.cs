@@ -308,8 +308,48 @@ namespace Abysses.EditorTools
             stem.rotation = Quaternion.Euler(0f, (float)random.NextDouble() * 180f, 0f);
             float h = 1.8f + (float)random.NextDouble() * 1.6f;
             Material material = OceanStylized("M_Ocean_Algue_" + floor, floor == 1 ? new Color(0.22f, 0.52f, 0.28f) : new Color(0.24f, 0.48f, 0.4f), 0.9f, 0.3f);
-            Prim(PrimitiveType.Cube, "Tige", stem, new Vector3(0f, h / 2f, 0f), Quaternion.identity, new Vector3(0.16f, h, 0.025f), material, false);
+            // Ruban ondulé qui s'affine, feuilles alternées (avant : une latte verte droite, lue comme un bâton planté).
+            AbyssesArt.MeshObject("Tige", stem, KelpMesh(random.Next(KelpVariants)), Vector3.zero, Quaternion.identity, new Vector3(1f, h, 1f), material);
             return stem;
+        }
+
+        const int KelpVariants = 3;
+        static readonly Mesh[] kelpMeshes = new Mesh[KelpVariants];
+
+        /// <summary>Algue de hauteur 1 (mise à l'échelle en Y) : tige en ruban ondulé + feuilles en losange, faces avant et arrière.</summary>
+        static Mesh KelpMesh(int variant)
+        {
+            if (kelpMeshes[variant] != null) return kelpMeshes[variant];
+            float phase = variant * 2.1f;
+            var vertices = new List<Vector3>();
+            var indices = new List<int>();
+            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                foreach (Vector3[] t in new[] { new[] { a, b, c }, new[] { a, c, d }, new[] { a, c, b }, new[] { a, d, c } })
+                    foreach (Vector3 v in t) { indices.Add(vertices.Count); vertices.Add(v); }
+            }
+            float CenterX(float t) => 0.05f * Mathf.Sin(t * Mathf.PI * 2.2f + phase) * t;
+            const int segments = 12;
+            for (int i = 0; i < segments; i++)
+            {
+                float t0 = i / (float)segments, t1 = (i + 1) / (float)segments;
+                float w0 = Mathf.Lerp(0.05f, 0.012f, t0) / 2f, w1 = Mathf.Lerp(0.05f, 0.012f, t1) / 2f;
+                Quad(new Vector3(CenterX(t0) - w0, t0, 0f), new Vector3(CenterX(t1) - w1, t1, 0f), new Vector3(CenterX(t1) + w1, t1, 0f), new Vector3(CenterX(t0) + w0, t0, 0f));
+            }
+            for (int k = 0; k < 7; k++)
+            {
+                float t = 0.14f + k * 0.115f, side = k % 2 == 0 ? 1f : -1f, length = 0.24f * (1f - t * 0.45f);
+                var root = new Vector3(CenterX(t), t, 0f);
+                var tip = root + new Vector3(side * length, 0.09f, (k % 3 - 1) * 0.04f);
+                Vector3 mid = Vector3.Lerp(root, tip, 0.45f);
+                Quad(root, mid + new Vector3(0f, 0.022f, 0f), tip, mid - new Vector3(0f, 0.022f, 0f));
+            }
+            var mesh = new Mesh { name = "Algue_" + variant };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return kelpMeshes[variant] = SurfaceMesh("Ocean_Algue_" + variant, mesh);
         }
 
         // ---------- Poissons et méduses

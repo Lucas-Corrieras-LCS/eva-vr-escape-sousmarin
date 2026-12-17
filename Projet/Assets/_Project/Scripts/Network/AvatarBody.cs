@@ -36,8 +36,9 @@ namespace Abysses.Network
         [SerializeField] float hipWidth = 0.1f;
         [SerializeField] float upperArmLength = 0.3f;
         [SerializeField] float forearmLength = 0.3f;
-        [SerializeField] float armThickness = 0.085f;
-        [SerializeField] float legThickness = 0.12f;
+        // Combinaison de plongée : membres épais (les anciens 8,5 / 12 cm donnaient une silhouette de pantin en bâtons).
+        [SerializeField] float armThickness = 0.12f;
+        [SerializeField] float legThickness = 0.15f;
         [SerializeField, Min(0.1f)] float turnSpeed = 6f;
 
         bool placed;
