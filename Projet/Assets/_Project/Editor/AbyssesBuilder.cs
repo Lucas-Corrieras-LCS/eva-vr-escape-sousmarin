@@ -1667,6 +1667,9 @@ namespace Abysses.EditorTools
             SetArray(fso.FindProperty("bubbles"), bubbles.ToArray());
             fso.FindProperty("finaleSound").objectReferenceValue = finaleSound;
             fso.FindProperty("sunShaft").objectReferenceValue = shaftRenderer;
+            SerializedProperty steps = fso.FindProperty("steps");
+            steps.arraySize = AbyssesContent.FinaleSteps.Length;
+            for (int i = 0; i < steps.arraySize; i++) steps.GetArrayElementAtIndex(i).floatValue = AbyssesContent.FinaleSteps[i];
             fso.ApplyModifiedPropertiesWithoutUndo();
 
             BuildProbes(root, modules);

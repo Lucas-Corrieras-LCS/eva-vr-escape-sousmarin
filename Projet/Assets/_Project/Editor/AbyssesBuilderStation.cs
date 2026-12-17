@@ -91,10 +91,17 @@ namespace Abysses.EditorTools
             var glove = new GameObject("Gant").transform;
             glove.SetParent(hand, false);
             hidden.Add(glove.gameObject);
-            GameObject mitten = Prim(PrimitiveType.Capsule, "Moufle", glove, new Vector3(0f, -0.01f, 0.01f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.085f, 0.07f, 0.055f), m.AvatarPaint[0], false);
-            GameObject thumb = Prim(PrimitiveType.Capsule, "Pouce", glove, new Vector3(-side * 0.045f, 0f, 0.02f), Quaternion.Euler(90f, -side * 30f, 0f), new Vector3(0.03f, 0.035f, 0.03f), m.AvatarPaint[0], false);
-            tinted.Add(mitten.GetComponent<Renderer>());
-            tinted.Add(thumb.GetComponent<Renderer>());
+            // Gant de scaphandrier à trois doigts : paume épaisse, index séparé, majeur-annulaire-auriculaire réunis,
+            // pouce opposé côté intérieur ; doigts légèrement repliés (la main tient la manette).
+            var parts = new List<GameObject>
+            {
+                Prim(PrimitiveType.Cube, "Paume", glove, new Vector3(0f, -0.012f, 0.012f), Quaternion.identity, new Vector3(0.082f, 0.04f, 0.085f), m.AvatarPaint[0], false),
+                Prim(PrimitiveType.Capsule, "Dos", glove, new Vector3(0f, 0.004f, 0.01f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.08f, 0.045f, 0.03f), m.AvatarPaint[0], false),
+                Prim(PrimitiveType.Capsule, "Index", glove, new Vector3(-side * 0.024f, -0.02f, 0.072f), Quaternion.Euler(110f, 0f, 0f), new Vector3(0.026f, 0.034f, 0.026f), m.AvatarPaint[0], false),
+                Prim(PrimitiveType.Capsule, "Doigts", glove, new Vector3(side * 0.012f, -0.024f, 0.068f), Quaternion.Euler(118f, 0f, 0f), new Vector3(0.052f, 0.032f, 0.028f), m.AvatarPaint[0], false),
+                Prim(PrimitiveType.Capsule, "Pouce", glove, new Vector3(-side * 0.05f, -0.018f, 0.026f), Quaternion.Euler(80f, -side * 35f, 0f), new Vector3(0.028f, 0.032f, 0.028f), m.AvatarPaint[0], false),
+            };
+            foreach (GameObject part in parts) tinted.Add(part.GetComponent<Renderer>());
             AbyssesArt.MeshObject("Manchette", glove, art.Ring, new Vector3(0f, -0.01f, -0.065f), Quaternion.identity, new Vector3(0.1f, 0.09f, 0.03f), m.Brass);
             CombineAvatarPart(glove, tinted, side < 0f ? "GantG" : "GantD");
         }
@@ -108,32 +115,32 @@ namespace Abysses.EditorTools
         {
             var torso = new GameObject("Torso").transform;
             torso.SetParent(root.transform, false);
-            Prim(PrimitiveType.Capsule, "Combinaison", torso, new Vector3(0f, -0.08f, 0f), Quaternion.identity, new Vector3(0.38f, 0.3f, 0.26f), m.Suit, false);
+            Prim(PrimitiveType.Capsule, "Combinaison", torso, new Vector3(0f, -0.1f, 0f), Quaternion.identity, new Vector3(0.44f, 0.34f, 0.3f), m.Suit, false);
             foreach (float side in new[] { -1f, 1f })
             {
-                GameObject pad = Prim(PrimitiveType.Sphere, "Epaulette", torso, new Vector3(side * 0.19f, 0.19f, 0f), Quaternion.identity, new Vector3(0.14f, 0.1f, 0.14f), m.AvatarPaint[0], false);
+                GameObject pad = Prim(PrimitiveType.Sphere, "Epaulette", torso, new Vector3(side * 0.22f, 0.19f, 0f), Quaternion.identity, new Vector3(0.16f, 0.11f, 0.16f), m.AvatarPaint[0], false);
                 tinted.Add(pad.GetComponent<Renderer>());
             }
-            Prim(PrimitiveType.Cube, "Plastron", torso, new Vector3(0f, 0.06f, 0.122f), Quaternion.identity, new Vector3(0.22f, 0.15f, 0.035f), m.Panel, false);
-            GameObject stripe = Prim(PrimitiveType.Cube, "Bande", torso, new Vector3(0f, 0.07f, 0.142f), Quaternion.identity, new Vector3(0.2f, 0.07f, 0.01f), m.AvatarPaint[0], false);
+            Prim(PrimitiveType.Cube, "Plastron", torso, new Vector3(0f, 0.06f, 0.142f), Quaternion.identity, new Vector3(0.24f, 0.16f, 0.035f), m.Panel, false);
+            GameObject stripe = Prim(PrimitiveType.Cube, "Bande", torso, new Vector3(0f, 0.07f, 0.162f), Quaternion.identity, new Vector3(0.22f, 0.07f, 0.01f), m.AvatarPaint[0], false);
             tinted.Add(stripe.GetComponent<Renderer>());
             // Ceinture lumineuse à la couleur du joueur : silhouette lisible de face comme de dos.
-            GameObject belt = Prim(PrimitiveType.Cylinder, "Ceinture", torso, new Vector3(0f, -0.25f, 0f), Quaternion.identity, new Vector3(0.39f, 0.035f, 0.28f), m.AvatarPaint[0], false);
+            GameObject belt = Prim(PrimitiveType.Cylinder, "Ceinture", torso, new Vector3(0f, -0.3f, 0f), Quaternion.identity, new Vector3(0.45f, 0.04f, 0.32f), m.AvatarPaint[0], false);
             tinted.Add(belt.GetComponent<Renderer>());
             foreach (float side in new[] { -1f, 1f })
             {
                 // Bouteilles à la couleur du joueur : on reconnaît son coéquipier de dos, de loin, dans le noir.
                 foreach (GameObject tank in new[]
                 {
-                    Prim(PrimitiveType.Cylinder, "Bouteille", torso, new Vector3(side * 0.07f, 0f, -0.18f), Quaternion.identity, new Vector3(0.12f, 0.19f, 0.12f), m.AvatarPaint[0], false),
-                    Prim(PrimitiveType.Sphere, "Ogive", torso, new Vector3(side * 0.07f, 0.19f, -0.18f), Quaternion.identity, new Vector3(0.12f, 0.07f, 0.12f), m.AvatarPaint[0], false),
-                    Prim(PrimitiveType.Sphere, "Fond", torso, new Vector3(side * 0.07f, -0.19f, -0.18f), Quaternion.identity, new Vector3(0.12f, 0.06f, 0.12f), m.AvatarPaint[0], false),
+                    Prim(PrimitiveType.Cylinder, "Bouteille", torso, new Vector3(side * 0.07f, 0f, -0.2f), Quaternion.identity, new Vector3(0.12f, 0.19f, 0.12f), m.AvatarPaint[0], false),
+                    Prim(PrimitiveType.Sphere, "Ogive", torso, new Vector3(side * 0.07f, 0.19f, -0.2f), Quaternion.identity, new Vector3(0.12f, 0.07f, 0.12f), m.AvatarPaint[0], false),
+                    Prim(PrimitiveType.Sphere, "Fond", torso, new Vector3(side * 0.07f, -0.19f, -0.2f), Quaternion.identity, new Vector3(0.12f, 0.06f, 0.12f), m.AvatarPaint[0], false),
                 })
                     tinted.Add(tank.GetComponent<Renderer>());
-                Prim(PrimitiveType.Cylinder, "Robinet", torso, new Vector3(side * 0.07f, 0.24f, -0.18f), Quaternion.identity, new Vector3(0.035f, 0.025f, 0.035f), m.Brass, false);
+                Prim(PrimitiveType.Cylinder, "Robinet", torso, new Vector3(side * 0.07f, 0.24f, -0.2f), Quaternion.identity, new Vector3(0.035f, 0.025f, 0.035f), m.Brass, false);
             }
             // Tuyau d'air : du robinet vers l'arrière du casque.
-            Vector3 hoseFrom = new Vector3(0.07f, 0.26f, -0.18f), hoseTo = new Vector3(0f, 0.38f, -0.12f);
+            Vector3 hoseFrom = new Vector3(0.07f, 0.26f, -0.2f), hoseTo = new Vector3(0f, 0.38f, -0.12f);
             Prim(PrimitiveType.Cylinder, "TuyauAir", torso, (hoseFrom + hoseTo) / 2f, Quaternion.FromToRotation(Vector3.up, hoseTo - hoseFrom),
                 new Vector3(0.028f, (hoseTo - hoseFrom).magnitude / 2f, 0.028f), m.Rubber, false);
             hidden.Add(torso.gameObject);

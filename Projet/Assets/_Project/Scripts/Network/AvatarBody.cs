@@ -29,15 +29,15 @@ namespace Abysses.Network
         [SerializeField] Transform rightShin;
         [SerializeField] Transform leftBoot;
         [SerializeField] Transform rightBoot;
-        [SerializeField] float neckDrop = 0.42f;
-        [SerializeField] float shoulderWidth = 0.2f;
+        [SerializeField] float neckDrop = 0.4f;
+        [SerializeField] float shoulderWidth = 0.23f;
         [SerializeField] float shoulderHeight = 0.2f;
-        [SerializeField] float hipDrop = 0.32f;
-        [SerializeField] float hipWidth = 0.1f;
-        [SerializeField] float upperArmLength = 0.3f;
+        [SerializeField] float hipDrop = 0.4f;
+        [SerializeField] float hipWidth = 0.11f;
+        [SerializeField] float upperArmLength = 0.31f;
         [SerializeField] float forearmLength = 0.3f;
-        [SerializeField] float armThickness = 0.085f;
-        [SerializeField] float legThickness = 0.12f;
+        [SerializeField] float armThickness = 0.11f;
+        [SerializeField] float legThickness = 0.15f;
         [SerializeField, Min(0.1f)] float turnSpeed = 6f;
 
         bool placed;

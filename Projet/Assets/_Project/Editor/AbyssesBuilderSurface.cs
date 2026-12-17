@@ -24,19 +24,27 @@ namespace Abysses.EditorTools
         /// <summary>Dégradé vertical (clair en haut) : puits de descente, fonds d'eau derrière les hublots.</summary>
         static Texture2D waterGradient;
 
+        static Material gratingMaterial, buoyMaterial;
         static Material seaMaterial, sandMaterial, grassMaterial, rockMaterial, cloudMaterial, sunDiscMaterial, whitePaint, shroudMaterial, palmLeaf, palmTrunk, foamMaterial;
 
         static void SurfaceMaterials()
         {
             Texture2D waves = AbyssesContent.Png("T_Sea_Normal", WaveNormals(256), 256, 256, true, false, true, 256);
-            seaMaterial = Lit("M_Sea", new Color(0.05f, 0.27f, 0.36f), 0f, 0.9f);
+            // Shader dédié (houle, Fresnel, scintillement du soleil) : voir AbyssesSea.shader.
+            seaMaterial = GetOrCreate("M_Sea", "Abysses/Sea");
             seaMaterial.SetTexture("_BumpMap", waves);
-            seaMaterial.SetFloat("_BumpScale", 0.6f);
-            seaMaterial.EnableKeyword("_NORMALMAP");
+            seaMaterial.SetFloat("_BumpScale", 0.45f);
+            seaMaterial.SetColor("_DeepColor", new Color(0.04f, 0.24f, 0.33f));
+            seaMaterial.SetColor("_SkyColor", new Color(0.36f, 0.6f, 0.74f));
+            seaMaterial.SetFloat("_FresnelPower", 5f);
             // Vue d'en dessous pendant la plongée : les deux faces.
             seaMaterial.SetFloat("_Cull", (float)CullMode.Off);
-            seaMaterial.doubleSidedGI = true;
             EditorUtility.SetDirty(seaMaterial);
+            gratingMaterial = Lit("M_Caillebotis", new Color(0.55f, 0.57f, 0.58f), 0.6f, 0.35f);
+            gratingMaterial.SetTexture("_BaseMap", AbyssesContent.Png("T_Caillebotis", GratingPixels(64), 64, 64, false, false));
+            gratingMaterial.SetTextureScale("_BaseMap", Vector2.one);
+            EditorUtility.SetDirty(gratingMaterial);
+            buoyMaterial = Lit("M_Bouee", new Color(0.95f, 0.32f, 0.12f), 0f, 0.45f);
 
             sandMaterial = Lit("M_Sand", new Color(0.86f, 0.78f, 0.58f), 0f, 0.15f);
             grassMaterial = Lit("M_Grass", new Color(0.24f, 0.46f, 0.2f), 0f, 0.2f);
@@ -166,12 +174,18 @@ namespace Abysses.EditorTools
             var center = new Vector3(PlayArea.ArenaWidth / 2f, 0f, PlayArea.ArenaDepth / 2f);
 
             // Mer : un grand plan, les vaguelettes défilent (SurfaceWorld décale la normal map).
-            GameObject sea = Prim(PrimitiveType.Quad, "Mer", world, new Vector3(center.x, SeaLevel, center.z), Quaternion.Euler(90f, 0f, 0f), new Vector3(1400f, 1400f, 1f), seaMaterial, false);
+            // Grille resserrée autour de la plateforme (la houle a besoin de sommets), large jusqu'à l'horizon.
+            var sea = new GameObject("Mer");
+            sea.transform.SetParent(world, false);
+            sea.transform.position = new Vector3(center.x, SeaLevel, center.z);
+            sea.AddComponent<MeshFilter>().sharedMesh = SurfaceMesh("Mer_Grille", SeaGrid(96, 700f));
+            sea.AddComponent<MeshRenderer>().sharedMaterial = seaMaterial;
 
             Transform deck = new GameObject("Plateforme").transform;
             deck.SetParent(world, false);
             BuildDeck(m, deck, cabins);
             BuildRailings(m, deck);
+            DeckDetails(m, deck, cabins);
             var cableTops = new Transform[cabins.Length];
             var cables = new Transform[cabins.Length];
             var cableBottoms = new Vector3[cabins.Length];
@@ -322,6 +336,92 @@ namespace Abysses.EditorTools
             // Entretoises sous le pont.
             foreach (float z in new[] { -1.2f, PlayArea.ArenaDepth + 1.2f })
                 Prim(PrimitiveType.Cube, "Poutre", deck, new Vector3(PlayArea.ArenaWidth / 2f, -0.6f, z), Quaternion.identity, new Vector3(PlayArea.ArenaWidth + 2.4f, 0.4f, 0.3f), m.HullDark, false);
+        }
+
+        /// <summary>
+        /// Grille de mer : sommets resserrés au centre (pas ~0,3 m sous la plateforme), de plus en plus espacés vers
+        /// l'horizon. Les UV gardent la même échelle que l'ancien plan (0..1 sur toute la mer) pour le défilement.
+        /// </summary>
+        static Mesh SeaGrid(int cells, float halfSize)
+        {
+            int n = cells + 1;
+            var vertices = new Vector3[n * n];
+            var uvs = new Vector2[n * n];
+            var triangles = new int[cells * cells * 6];
+            float Warp(float u) => Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 2.6f) * halfSize;
+            for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                float u = i / (float)cells * 2f - 1f, v = j / (float)cells * 2f - 1f;
+                var position = new Vector3(Warp(u), 0f, Warp(v));
+                vertices[j * n + i] = position;
+                uvs[j * n + i] = new Vector2(position.x / (halfSize * 2f) + 0.5f, position.z / (halfSize * 2f) + 0.5f);
+            }
+            int t = 0;
+            for (int j = 0; j < cells; j++)
+            for (int i = 0; i < cells; i++)
+            {
+                int a = j * n + i;
+                triangles[t++] = a; triangles[t++] = a + n; triangles[t++] = a + 1;
+                triangles[t++] = a + 1; triangles[t++] = a + n; triangles[t++] = a + n + 1;
+            }
+            var mesh = new Mesh { name = "Mer_Grille", indexFormat = IndexFormat.UInt32 };
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            // La houle soulève les sommets dans le shader : marge sur les bornes.
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(halfSize * 2f, 2f, halfSize * 2f));
+            return mesh;
+        }
+
+        /// <summary>Caillebotis : barres claires en grille sur fond sombre (on voit « à travers »), raccordable.</summary>
+        static Color[] GratingPixels(int size)
+        {
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool bar = x % 16 < 3 || y % 8 < 2;
+                float shade = bar ? 0.62f + 0.08f * ((x * 7 + y * 13) % 5) / 5f : 0.3f;
+                pixels[y * size + x] = new Color(shade, shade, shade, 1f);
+            }
+            return pixels;
+        }
+
+        /// <summary>
+        /// Habillage du pont : passerelles en caillebotis dans les deux allées centrales, bittes d'amarrage aux coins,
+        /// bouées sur le bord du pont. Tout est fusionné avec le pont (aucun coût par objet).
+        /// </summary>
+        static void DeckDetails(Mats m, Transform deck, Transform[] cabins)
+        {
+            float midX = PlayArea.ArenaWidth / 2f, midZ = PlayArea.ArenaDepth / 2f;
+            AbyssesArt.WorldBox("Caillebotis", deck, new Vector3(midX, 0.006f, midZ), Quaternion.identity, new Vector3(1.4f, 0.012f, PlayArea.ArenaDepth + 3.6f), gratingMaterial, 1f, false);
+            AbyssesArt.WorldBox("Caillebotis", deck, new Vector3(midX, 0.007f, midZ), Quaternion.identity, new Vector3(PlayArea.ArenaWidth + 3.6f, 0.012f, 1.4f), gratingMaterial, 1f, false);
+            // Liserés jaunes le long des passerelles.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                AbyssesArt.WorldBox("Liseré", deck, new Vector3(midX + side * 0.76f, 0.005f, midZ), Quaternion.identity, new Vector3(0.08f, 0.01f, PlayArea.ArenaDepth + 3.6f), m.PipeYellow, 1f, false);
+                AbyssesArt.WorldBox("Liseré", deck, new Vector3(midX, 0.005f, midZ + side * 0.76f), Quaternion.identity, new Vector3(PlayArea.ArenaWidth + 3.6f, 0.01f, 0.08f), m.PipeYellow, 1f, false);
+            }
+
+            // Bittes d'amarrage (doubles) aux quatre coins.
+            foreach (float x in new[] { -1.3f, PlayArea.ArenaWidth + 1.3f })
+            foreach (float z in new[] { -1.3f, PlayArea.ArenaDepth + 1.3f })
+                foreach (float dx in new[] { -0.22f, 0.22f })
+                {
+                    Prim(PrimitiveType.Cylinder, "Bitte", deck, new Vector3(x + dx, 0.2f, z), Quaternion.identity, new Vector3(0.22f, 0.2f, 0.22f), m.HullDark, false);
+                    Prim(PrimitiveType.Cylinder, "Bitte_Tete", deck, new Vector3(x + dx, 0.42f, z), Quaternion.identity, new Vector3(0.28f, 0.03f, 0.28f), m.PipeYellow, false);
+                }
+
+            // Bouées couronne sur le bord du pont, face à la mer, tous les ~8 m.
+            for (float x = 3f; x < PlayArea.ArenaWidth; x += 8.3f)
+                foreach (float z in new[] { -1.85f, PlayArea.ArenaDepth + 1.85f })
+                {
+                    Quaternion facing = Quaternion.LookRotation(new Vector3(0f, 0f, z < 0f ? -1f : 1f));
+                    Prim(PrimitiveType.Cube, "Bouee_Support", deck, new Vector3(x, 0.55f, z), Quaternion.identity, new Vector3(0.06f, 1.1f, 0.06f), m.HullDark, false);
+                    AbyssesArt.MeshObject("Bouee", deck, art.Ring, new Vector3(x, 0.8f, z) + facing * Vector3.forward * 0.06f, facing, new Vector3(0.62f, 0.62f, 0.14f), buoyMaterial);
+                }
         }
 
         /// <summary>Garde-corps le long de chaque zone de jeu (au bord du quadrant) et du pont.</summary>
