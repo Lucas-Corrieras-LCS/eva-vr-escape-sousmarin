@@ -28,7 +28,7 @@ Projet d'évaluation de fin de module, en binôme.
 
 ## Jouer à plusieurs
 
-Même Wi-Fi pour tous (ou partage de connexion d'un téléphone) : **un** casque choisit *Héberger la partie*, les autres *Rejoindre la partie*. Détails, conseils et dépannage : [docs/reseau.md](docs/reseau.md).
+Même Wi-Fi pour tous (ou partage de connexion d'un téléphone), même APK sur tous les casques, puis **Jouer ensemble** sur chacun : le premier crée la partie, les autres la rejoignent tout seuls. Si un casque ne la trouve pas, taper le code affiché chez l'hôte. Détails, conseils et dépannage : [docs/reseau.md](docs/reseau.md).
 
 ## Déroulé d'une partie
 
@@ -47,8 +47,10 @@ Même Wi-Fi pour tous (ou partage de connexion d'un téléphone) : **un** casque
 | Captures d'écran des étages | Images dans `docs/captures/` |
 | Build → APK debug / APK EVA | APK dans `Projet/Builds/` ; la version EVA coupe le déplacement au joystick (`ABYSSES_PROD`) |
 | Test multijoueur | Active / désactive le scénario Multiplayer Play Mode 2 joueurs |
+| Vérifier le tri par module | Compare chaque vue avec et sans le tri des modules cachés ; à relancer après un changement de murs ou d'ouvertures |
 | Vérifier l'ergonomie | Hauteur et accessibilité de chaque objet interactif → `docs/ergonomie.md` |
 | Tests → Partie solo automatique | Joue une partie complète en Play Mode et vérifie chaque système → `docs/playtest-solo.md` |
+| Tests → Rejoindre en local | Bouton unique, code court, deux hôtes simultanés → `docs/playtest-local.md` |
 | Tests → Compiler le client de test Mac, puis Partie à 2 + pupitre | Un client Mac compilé rejoint comme 2e plongeur, un autre comme pupitre ; teste la reconnexion → `docs/playtest-multi.md` |
 
 ## Pupitre du maître du jeu (staff EVA)

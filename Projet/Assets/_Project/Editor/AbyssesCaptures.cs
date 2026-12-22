@@ -149,6 +149,13 @@ namespace Abysses.EditorTools
             Debug.Log("[Abysses] Captures enregistrées dans " + dir);
         }
 
+        [MenuItem("Abysses/Captures : surface et menus seulement", priority = 22)]
+        public static void CaptureSurfaceOnly()
+        {
+            CaptureSurface(Path.GetFullPath(Path.Combine(Application.dataPath, "../../docs/captures")));
+            EditorSceneManager.OpenScene(SceneDir + "/Station.unity", OpenSceneMode.Single);
+        }
+
         /// <summary>Avatar d'un coéquipier (scaphandrier CYAN) posé dans l'étage 1 : de face et de trois quarts.</summary>
         [MenuItem("Abysses/Captures : avatar seulement", priority = 21)]
         public static void CaptureAvatarOnly()
@@ -179,8 +186,8 @@ namespace Abysses.EditorTools
             var center = new Vector3(5.2f, 0f, 4.6f);
             Quaternion look = Quaternion.LookRotation(Vector3.back);
             t.Find("Head").SetPositionAndRotation(center + new Vector3(0f, 1.65f, 0f), look);
-            t.Find("LeftHand").SetPositionAndRotation(center + new Vector3(-0.3f, 0.95f, -0.12f), look * Quaternion.Euler(70f, 0f, 0f));
-            t.Find("RightHand").SetPositionAndRotation(center + new Vector3(0.38f, 1.55f, -0.28f), look * Quaternion.Euler(-20f, 0f, 0f));
+            t.Find("LeftHand").SetPositionAndRotation(center + new Vector3(0.32f, 0.95f, -0.12f), look * Quaternion.Euler(70f, 0f, 0f));
+            t.Find("RightHand").SetPositionAndRotation(center + new Vector3(-0.4f, 1.5f, -0.3f), look * Quaternion.Euler(-20f, 0f, 0f));
             var body = avatar.GetComponent<Abysses.Network.AvatarBody>();
             var lateUpdate = body.GetType().GetMethod("LateUpdate", flags);
             for (int i = 0; i < 60; i++) lateUpdate.Invoke(body, null);
@@ -223,23 +230,35 @@ namespace Abysses.EditorTools
                 // Seul le menu : pas de voile d'alerte, de montre ni de mains dans l'image.
                 foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
                     if (!r.transform.IsChildOf(menu.transform)) r.enabled = false;
-                Transform online = menu.transform.Find("Panel/Online");
-                Transform board = menu.transform.Find("Panel/Leaderboard");
-                if (online != null) online.gameObject.SetActive(false);
-                if (board != null) board.gameObject.SetActive(false);
-                Canvas.ForceUpdateCanvases();
-                Vector3 center = menu.transform.position;
-                Render(new View("menu_principal", center - menu.transform.forward * 1.05f, center), sky, Path.Combine(dir, "menu_principal.png"), 600f);
-                if (online != null) online.gameObject.SetActive(true);
-                Transform offline = menu.transform.Find("Panel/Offline");
-                if (offline != null) offline.gameObject.SetActive(false);
-                Canvas.ForceUpdateCanvases();
-                Render(new View("menu_en_partie", center - menu.transform.forward * 1.05f, center), sky, Path.Combine(dir, "menu_en_partie.png"), 600f);
+                Transform Part(string path) => menu.transform.Find("Panel/" + path);
+                void Text(string path, string value) => Part(path).GetComponent<TMPro.TMP_Text>().text = value;
+                // Un état du menu : groupes visibles + textes que le jeu y met.
+                void Shot(string name, string status, string hint, params string[] visible)
+                {
+                    foreach (string group in new[] { "Offline", "IpPad", "Online", "Leaderboard", "Online/Code" })
+                        Part(group).gameObject.SetActive(System.Array.IndexOf(visible, group) >= 0);
+                    Text("StatusCard/StatusRow/Status", status);
+                    Text("StatusCard/Players", name == "menu_hote" ? "Plongeurs : 1 / 4   ·   en cabine : 1 / 1" : string.Empty);
+                    Text("StatusCard/Hint", hint);
+                    var panel = (RectTransform)menu.transform.Find("Panel");
+                    // Deux passes : la hauteur des textes dépend de la largeur calculée à la première.
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Canvas.ForceUpdateCanvases();
+                        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+                    }
+                    Vector3 center = menu.transform.position;
+                    Render(new View(name, center - menu.transform.forward * 1.05f, center), sky, Path.Combine(dir, name + ".png"), 600f);
+                }
+                Text("Footer/Version", "Version " + Abysses.Network.NetworkVersion.Value);
+                Shot("menu_principal", "Prêt à plonger", "De 2 à 4 plongeurs, un casque chacun.", "Offline");
+                Shot("menu_code", "Prêt à plonger", "Tape le code affiché sur le casque qui a créé la partie.", "IpPad");
+                Shot("menu_hote", "Partie créée, l'équipe peut rejoindre", "Tu es à bord. Il faut au moins 2 plongeurs : on attend ton équipier…", "Online", "Online/Code");
             }
         }
 
         /// <summary>Applique brouillard et lumière ambiante de l'étage (FloorAmbience ne tourne qu'en jeu).</summary>
-        static Color ApplyAmbience(Scene scene)
+        internal static Color ApplyAmbience(Scene scene)
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             {

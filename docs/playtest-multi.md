@@ -1,6 +1,6 @@
 # Partie de test automatique — 2 plongeurs + pupitre
 
-> 2026-12-17 21:23 · Unity 6000.3.23f1 · *Abysses → Tests*. 
+> 2026-12-22 13:49 · Unity 6000.3.23f1 · *Abysses → Tests*. 
 > Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.
 
 - ✅ Hôte réseau local lancé (plongeur ORANGE)
@@ -13,6 +13,9 @@
 - ✅ Le pupitre a les droits du maître du jeu
 - ✅ Plongée à 2 → étage 1
 - ✅ Modules ORANGE et CYAN actifs
+- ✅ Tri par module actif : 1418 objets écartés sur 2179
+- ✅ Aucun plongeur caché par le tri
+- ✅ Coût du tri : 0.201 ms par image (éditeur Mac)
 - ✅ Indice demandé par le pupitre, reçu par le plongeur ORANGE
 - ✅ 2e plongeur déconnecté (coupure Wi-Fi simulée)
 - ✅ Reconnexion automatique : retour dans le module CYAN
@@ -27,7 +30,7 @@
 - ✅ Étage 2 : eau qui monte dans les 4 modules
 - ✅ Étage 2 : néons défaillants
 - ✅ Étage 2 : 4 cadenas morse
-- ✅ Balise morse : code à 3 chiffres tiré (107)
+- ✅ Balise morse : code à 3 chiffres tiré (181)
 - ✅ Cadenas : un mauvais code est refusé
 - ✅ Cadenas : le code de la balise ouvre la vanne d'urgence
 - ✅ Étage 2 : 4 mélangeurs d'antidote
@@ -69,9 +72,9 @@
 - ✅ Contrepoids : registre de lest affiché
 - ✅ Contrepoids : le plateau pèse les lests posés dessus (5 kg)
 - ✅ Contrepoids : charge fausse, pas d'équilibre
-- ✅ Contrepoids : combinaison de lests trouvée pour 12 kg
-- ✅ Contrepoids : combinaison de lests trouvée pour 8 kg
-- ✅ Contrepoids : chaque plateau à sa charge (dont 12 kg ici) → ballasts équilibrés
+- ✅ Contrepoids : combinaison de lests trouvée pour 14 kg
+- ✅ Contrepoids : combinaison de lests trouvée pour 6 kg
+- ✅ Contrepoids : chaque plateau à sa charge (dont 14 kg ici) → ballasts équilibrés
 - ✅ Étage 3 : verrou de la cabine en place
 - ✅ Pupitre : 2 énigme(s) des autres plongeurs résolue(s) par le maître du jeu
 - ✅ Étage 3 : tous les fragments du code révélés
@@ -85,7 +88,7 @@
 - ✅ Léviathan : position tirée au début de l'étage
 - ✅ Sonar : la distance du module s'affiche
 - ✅ Léviathan : un tir à côté est raté
-- ✅ Léviathan : leurre tiré en D3 → touché
+- ✅ Léviathan : leurre tiré en B5 → touché
 - ✅ Étage 4 : standard des circuits en place
 - ✅ Standard : le tableau est chez l'opérateur (module 1)
 - ✅ Standard : un câblage faux est refusé, tout se débranche
@@ -99,19 +102,18 @@
 **Console : aucune erreur.**
 
 **Journal client_plongeur.log** : 
-  - `[Abysses] Version réseau : 253564CD`
-  - `[Abysses] Connexion : Connecting — Recherche d'une partie locale…`
-  - `[Abysses] Recherche LAN depuis 192.168.1.26 : broadcast + 253 adresses sondées une à une.`
+  - `[Abysses] Version réseau : F65DDA86`
+  - `[Abysses] Connexion : Connecting — Recherche de l'équipe…`
+  - `[Abysses] Recherche LAN depuis 192.168.1.87 : broadcast + 253 adresses sondées une à une.`
   - `[Abysses] Connexion : Connecting — Partie trouvée, connexion…`
   - `[Abysses] Connexion : Online — Équipe rejointe`
   - `[Abysses] Cabine Q1 : plongeur à bord (Lobby)`
   - `[Abysses] Connexion : Failed — Connexion perdue — reconnexion…`
-  - `[Abysses] Connexion : Connecting — Connexion à 192.168.1.26…`
   - `[Abysses] Cabine Q1 : plongeur à bord (FloorSolved)`
 
 **Journal client_pupitre.log** : 
-  - `[Abysses] Version réseau : 253564CD`
-  - `[Abysses] Connexion : Connecting — Connexion à 127.0.0.1…`
+  - `[Abysses] Version réseau : F65DDA86`
+  - `[Abysses] Connexion : Connecting — Partie trouvée, connexion…`
   - `[Abysses] Connexion : Online — Pupitre connecté`
 
 **Résultat : OK**

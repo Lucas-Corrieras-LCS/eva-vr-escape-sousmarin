@@ -25,7 +25,7 @@ namespace Abysses.EditorTools
         static Texture2D waterGradient;
 
         static Material gratingMaterial, buoyMaterial;
-        static Material seaMaterial, sandMaterial, grassMaterial, rockMaterial, cloudMaterial, sunDiscMaterial, whitePaint, shroudMaterial, palmLeaf, palmTrunk, foamMaterial;
+        static Material seaMaterial, sandMaterial, grassMaterial, rockMaterial, skyMaterial, whitePaint, shroudMaterial, palmLeaf, palmTrunk, foamMaterial;
 
         static void SurfaceMaterials()
         {
@@ -52,8 +52,10 @@ namespace Abysses.EditorTools
             whitePaint = Lit("M_WhitePaint", new Color(0.9f, 0.9f, 0.88f), 0.1f, 0.5f);
             palmLeaf = Lit("M_PalmLeaf", new Color(0.2f, 0.5f, 0.17f), 0f, 0.3f);
             palmTrunk = Lit("M_PalmTrunk", new Color(0.45f, 0.33f, 0.2f), 0f, 0.2f);
-            cloudMaterial = Unlit("M_Cloud", new Color(0.97f, 0.98f, 1f));
-            sunDiscMaterial = Unlit("M_SunDisc", new Color(1f, 0.97f, 0.85f));
+            // Dégradé, soleil et nuages en un seul dôme : voir AbyssesSky.shader. L'horizon a la couleur du brouillard (SurfaceWorld).
+            skyMaterial = GetOrCreate("M_Ciel", "Abysses/Sky");
+            skyMaterial.SetTexture("_CloudMap", AbyssesContent.Png("T_Nuages", AbyssesContent.CloudPixels(512), 512, 512, true, false, false, 512));
+            EditorUtility.SetDirty(skyMaterial);
             foamMaterial = Unlit("M_Foam", new Color(0.92f, 0.97f, 1f));
 
             Texture2D gradient = waterGradient = AbyssesContent.Png("T_WaterGradient", WaterGradient(64), 4, 64, true, true);
@@ -200,9 +202,13 @@ namespace Abysses.EditorTools
             Island(scenery, "Ilot", new Vector3(140f, SeaLevel, -20f), 24f, 7f, 37, 6);
             Lighthouse(m, scenery, new Vector3(-60f, SeaLevel, 6f));
             Boat(m, world, new Vector3(48f, SeaLevel, 5f));
-            Clouds(scenery, center);
             // Direction artistique : chaînes de montagnes en couches qui pâlissent avec la distance (perspective aérienne).
             DistantRanges(scenery, center);
+            var skyDome = new GameObject("Ciel");
+            skyDome.transform.SetParent(world, false);
+            skyDome.transform.position = new Vector3(center.x, SeaLevel, center.z);
+            skyDome.AddComponent<MeshFilter>().sharedMesh = SurfaceMesh("Ciel_Dome", SkyDome(560f));
+            skyDome.AddComponent<MeshRenderer>().sharedMaterial = skyMaterial;
             Transform[] gulls = Gulls(m, world, center);
 
             // Un seul jeu de maillages par matériau pour tout le décor fixe.
@@ -233,15 +239,6 @@ namespace Abysses.EditorTools
             sun.lightmapBakeType = LightmapBakeType.Realtime;
             if (!sunGo.TryGetComponent(out UniversalAdditionalLightData sunData)) sunData = sunGo.AddComponent<UniversalAdditionalLightData>();
             sunData.renderingLayers = SurfaceLayer;
-            // Disque du soleil, dans l'axe de la lumière.
-            Vector3 sunDir = -sunGo.transform.forward;
-            GameObject disc = Prim(PrimitiveType.Quad, "DisqueSolaire", world, center + sunDir * 480f, Quaternion.LookRotation(-sunDir), Vector3.one * 26f, sunDiscMaterial, false);
-            disc.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            // Halo doux autour du soleil (additif) : la lumière « bave » comme dans une illustration.
-            Material sunGlow = Additive("M_SunGlow", "Universal Render Pipeline/Unlit", new Color(1f, 0.92f, 0.75f, 0.45f), fx.Dot);
-            GameObject glowQuad = Prim(PrimitiveType.Quad, "HaloSolaire", world, center + sunDir * 470f, Quaternion.LookRotation(-sunDir), Vector3.one * 140f, sunGlow, false);
-            glowQuad.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-
             // Sons : ressac et vent, mouettes au-dessus de la plateforme, treuil et éclaboussure de la plongée.
             AudioSource ambience = Sfx(surface, fx.Waves, 0.6f, 0f);
             ambience.loop = true;
@@ -471,7 +468,12 @@ namespace Abysses.EditorTools
             }
             Prim(PrimitiveType.Cube, "Traverse", deck, cabin + new Vector3(0f, height - 0.1f, -back), Quaternion.identity, new Vector3(1.44f, 0.22f, 0.26f), m.PipeYellow, false);
             Prim(PrimitiveType.Cube, "Fleche", deck, cabin + new Vector3(0f, height + 0.1f, -back / 2f), Quaternion.identity, new Vector3(0.26f, 0.3f, back + 0.4f), m.PipeYellow, false);
-            Prim(PrimitiveType.Cube, "Hauban", deck, cabin + new Vector3(0f, height - 0.9f, -back + 0.45f), Quaternion.Euler(-50f, 0f, 0f), new Vector3(0.12f, 1.9f, 0.12f), m.PipeYellow, false);
+            // Jambes de force : de chaque montant à la flèche. (L'ancienne pièce unique, mal orientée, finissait dans le vide.)
+            foreach (float x in new[] { -0.6f, 0.6f })
+            {
+                Vector3 foot = cabin + new Vector3(x, height - 1.35f, -back + 0.05f), head = cabin + new Vector3(Mathf.Sign(x) * 0.08f, height + 0.02f, -back + 1.2f);
+                Prim(PrimitiveType.Cube, "Jambe_De_Force", deck, (foot + head) / 2f, Quaternion.FromToRotation(Vector3.up, head - foot), new Vector3(0.11f, (head - foot).magnitude, 0.11f), m.PipeYellow, false);
+            }
             Prim(PrimitiveType.Cylinder, "Poulie", deck, cabin + new Vector3(0f, height - 0.15f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.36f, 0.06f, 0.36f), m.Frame, false);
             // Tambour d'acier entre deux joues peintes (avant : un gros cylindre noir posé sur une caisse).
             Prim(PrimitiveType.Cylinder, "Treuil", deck, cabin + new Vector3(0f, 1.1f, -back - 0.05f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.44f, 0.42f, 0.44f), m.PipeGrey, false);
@@ -664,20 +666,33 @@ namespace Abysses.EditorTools
             }
         }
 
-        static void Clouds(Transform parent, Vector3 center)
+        /// <summary>Dôme du ciel vu de l'intérieur, de l'horizon (un peu en dessous) au zénith.</summary>
+        static Mesh SkyDome(float radius)
         {
-            var random = new System.Random(5);
-            for (int i = 0; i < 20; i++)
+            const int segments = 40, rings = 10;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            for (int j = 0; j <= rings; j++)
             {
-                float a = i / 20f * Mathf.PI * 2f + (float)random.NextDouble() * 0.3f;
-                var basePos = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (360f + 80f * (float)random.NextDouble()) + Vector3.up * (60f + 60f * (float)random.NextDouble());
-                for (int k = 0; k < 4; k++)
+                float elevation = Mathf.Lerp(-2f, 90f, Mathf.Pow(j / (float)rings, 1.4f)) * Mathf.Deg2Rad;
+                for (int i = 0; i <= segments; i++)
                 {
-                    var offset = new Vector3(((float)random.NextDouble() - 0.5f) * 50f, ((float)random.NextDouble() - 0.5f) * 8f, ((float)random.NextDouble() - 0.5f) * 30f);
-                    float size = 18f + 22f * (float)random.NextDouble();
-                    Prim(PrimitiveType.Sphere, "Nuage", parent, basePos + offset, Quaternion.identity, new Vector3(size * 1.8f, size * 0.5f, size), cloudMaterial, false);
+                    float a = i / (float)segments * Mathf.PI * 2f;
+                    vertices.Add(new Vector3(Mathf.Cos(a) * Mathf.Cos(elevation), Mathf.Sin(elevation), Mathf.Sin(a) * Mathf.Cos(elevation)) * radius);
                 }
             }
+            for (int j = 0; j < rings; j++)
+            for (int i = 0; i < segments; i++)
+            {
+                int a = j * (segments + 1) + i, b = a + segments + 1;
+                triangles.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+            }
+            var mesh = new Mesh { name = "Ciel_Dome" };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static Transform[] Gulls(Mats m, Transform parent, Vector3 center)

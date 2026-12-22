@@ -9,6 +9,21 @@ using UnityEngine;
 
 namespace Abysses.Network
 {
+    /// <summary>Partie locale vue sur le réseau : tout ce que porte l'annonce de son hôte.</summary>
+    public struct LanHost
+    {
+        public string Address;
+        public ushort Port;
+        public string Version;
+        public int Players, Max;
+        /// <summary>La plongée n'est pas partie et il reste une place.</summary>
+        public bool Open;
+        /// <summary>Priorité quand deux hôtes sont seuls en même temps : le plus petit rang garde la partie.</summary>
+        public string Rank;
+        public bool SameVersion => Version == NetworkVersion.Value;
+        public bool Joinable => SameVersion && Open;
+    }
+
     /// <summary>
     /// Découverte automatique de l'hôte en réseau local, pour jouer sans Internet (Wi-Fi d'EVA, partage de connexion).
     /// Deux canaux, pour passer sur tous les réseaux :
@@ -16,7 +31,9 @@ namespace Abysses.Network
     ///   réseau, que certains points d'accès et partages de connexion exigent) ;
     /// - le casque qui cherche envoie lui-même une demande en broadcast ET directement à chaque adresse de son réseau
     ///   (unicast : les partages de connexion des téléphones ne relaient souvent pas le broadcast entre appareils),
-    ///   et l'hôte lui répond directement.
+    ///   et l'hôte lui répond directement, à l'adresse ET au port d'où vient la demande.
+    /// Un hôte encore seul cherche lui aussi (voir <see cref="WatchRivals"/>) : deux casques qui créent chacun leur
+    /// partie au même moment se voient, et l'un rejoint l'autre.
     /// Sur Quest (Android), le Wi-Fi jette les broadcasts reçus tant que l'application ne tient pas un « verrou
     /// multicast » : il est pris pendant la recherche et l'annonce (permission ajoutée au manifeste par le build).
     /// Non bloquant : aucune thread, lecture des sockets dans Update uniquement quand des données sont disponibles.
@@ -27,6 +44,8 @@ namespace Abysses.Network
         const string Signature = "ABYSSES2";
         const string Probe = "ABYSSES2?";
         const float Interval = 1f;
+        /// <summary>Recherche de fond (menu ouvert, hôte seul) : moins fréquente que la recherche demandée par le joueur.</summary>
+        const float IdleInterval = 2f;
         /// <summary>Taille maximale du réseau sondé adresse par adresse (/22, 1 022 adresses).</summary>
         const int MaxScannedHosts = 1022;
         /// <summary>
@@ -39,14 +58,20 @@ namespace Abysses.Network
         UdpClient socket;
         /// <summary>Hôte : écoute des demandes des clients (port de découverte + 1).</summary>
         UdpClient probeSocket;
+        /// <summary>Hôte : destinations des annonces (broadcasts, port de découverte).</summary>
         readonly List<IPEndPoint> targets = new List<IPEndPoint>();
+        /// <summary>Destinations des demandes : broadcasts, puis chaque adresse du réseau (port de découverte + 1).</summary>
+        readonly List<IPEndPoint> probeTargets = new List<IPEndPoint>();
         readonly List<IPEndPoint> scanTargets = new List<IPEndPoint>();
         byte[] announcement;
         byte[] probe;
         ushort gamePort;
         int scanCursor = -1;
         float nextSend;
+        float nextProbe;
+        float probeInterval = Interval;
         bool broadcasting;
+        string rank = string.Empty;
         ushort port;
 #if UNITY_ANDROID && !UNITY_EDITOR
         AndroidJavaObject multicastLock;
@@ -54,11 +79,8 @@ namespace Abysses.Network
 
         public bool IsActive => socket != null;
 
-        /// <summary>Hôte trouvé, compatible et qui accepte des plongeurs : adresse IP et port de jeu.</summary>
-        public event Action<string, ushort> HostFound;
-
-        /// <summary>Hôte trouvé mais inutilisable : adresse, motif en français, motif en anglais.</summary>
-        public event Action<string, string, string> HostIgnored;
+        /// <summary>Une partie locale a été vue (à chaque annonce reçue, compatible ou non : l'abonné décide).</summary>
+        public event Action<LanHost> HostSeen;
 
         /// <summary>
         /// Hôte : état de la partie glissé dans chaque annonce, « joueurs:max:ouvert » (ouvert = 1 si on peut encore rejoindre).
@@ -66,19 +88,34 @@ namespace Abysses.Network
         /// </summary>
         public Func<string> SessionInfo;
 
-        public void StartBroadcasting(ushort discoveryPort, ushort gamePort)
+        /// <summary>Hôte : vrai tant qu'il doit aussi chercher les autres hôtes (partie automatique, encore seul).</summary>
+        public Func<bool> WatchRivals;
+
+        /// <summary>Hôte : rang de cette partie, comparé à celui des autres hôtes seuls.</summary>
+        public string Rank => rank;
+
+        /// <param name="automatic">Partie créée par « Jouer ensemble » : elle s'efface devant une partie créée à la main.</param>
+        public void StartBroadcasting(ushort discoveryPort, ushort gamePort, bool automatic)
         {
             Stop();
             port = discoveryPort;
+            rank = (automatic ? "1" : "0") + Guid.NewGuid().ToString("N").Substring(0, 8);
             try
             {
                 AcquireMulticastLock();
-                socket = new UdpClient { EnableBroadcast = true };
+                // Port attribué par le système : les réponses des autres hôtes à nos demandes arrivent dessus.
+                socket = new UdpClient(new IPEndPoint(IPAddress.Any, 0)) { EnableBroadcast = true };
+                probe = Encoding.ASCII.GetBytes(Probe);
                 this.gamePort = gamePort;
                 RefreshAnnouncement();
-                BuildTargets(discoveryPort);
+                BuildTargets(discoveryPort, targets);
+                BuildTargets((ushort)(discoveryPort + 1), probeTargets);
+                BuildScanTargets((ushort)(discoveryPort + 1));
                 broadcasting = true;
+                scanCursor = -1;
                 nextSend = 0f;
+                nextProbe = 0f;
+                probeInterval = IdleInterval;
                 probeSocket = new UdpClient();
                 probeSocket.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 probeSocket.Client.Bind(new IPEndPoint(IPAddress.Any, discoveryPort + 1));
@@ -91,7 +128,8 @@ namespace Abysses.Network
             }
         }
 
-        public void StartListening(ushort discoveryPort)
+        /// <param name="idle">Recherche de fond (menu ouvert) : demandes plus espacées.</param>
+        public void StartListening(ushort discoveryPort, bool idle = false)
         {
             Stop();
             port = discoveryPort;
@@ -103,11 +141,12 @@ namespace Abysses.Network
                 socket.Client.Bind(new IPEndPoint(IPAddress.Any, discoveryPort));
                 socket.EnableBroadcast = true;
                 probe = Encoding.ASCII.GetBytes(Probe);
-                BuildTargets((ushort)(discoveryPort + 1));
+                BuildTargets((ushort)(discoveryPort + 1), probeTargets);
                 BuildScanTargets((ushort)(discoveryPort + 1));
                 scanCursor = -1;
-                nextSend = 0f;
-                Debug.Log($"[Abysses] Recherche LAN depuis {LocalAddress()} : broadcast + {scanTargets.Count} adresses sondées une à une.");
+                nextProbe = 0f;
+                probeInterval = idle ? IdleInterval : Interval;
+                if (!idle) Debug.Log($"[Abysses] Recherche LAN depuis {LocalAddress()} : broadcast + {scanTargets.Count} adresses sondées une à une.");
             }
             catch (SocketException e)
             {
@@ -126,59 +165,50 @@ namespace Abysses.Network
             ReleaseMulticastLock();
         }
 
+        /// <summary>
+        /// Le réseau a pu changer (casque sorti de veille, Wi-Fi changé dans les réglages) : adresses recalculées.
+        /// </summary>
+        public void RefreshNetwork()
+        {
+            if (socket == null) return;
+            if (broadcasting) BuildTargets(port, targets);
+            BuildTargets((ushort)(port + 1), probeTargets);
+            BuildScanTargets((ushort)(port + 1));
+            scanCursor = -1;
+        }
+
         void Update()
         {
             if (socket == null) return;
             try
             {
-                bool send = Time.unscaledTime >= nextSend;
-                if (send) nextSend = Time.unscaledTime + Interval;
-
                 if (broadcasting)
                 {
-                    if (send)
+                    if (Time.unscaledTime >= nextSend)
                     {
+                        nextSend = Time.unscaledTime + Interval;
                         RefreshAnnouncement();
                         SendAll(socket, announcement, targets);
                     }
-                    // Demandes des clients : réponse directe à l'expéditeur, sur son port d'écoute.
+                    // Demandes des casques : réponse directe à l'expéditeur, sur le port d'où vient la demande.
                     while (probeSocket != null && probeSocket.Available > 0)
                     {
                         IPEndPoint sender = null;
                         byte[] data = probeSocket.Receive(ref sender);
-                        if (Encoding.ASCII.GetString(data) == Probe)
-                            Send(socket, announcement, new IPEndPoint(sender.Address, port));
+                        if (Encoding.ASCII.GetString(data) == Probe) Send(socket, announcement, sender);
                     }
-                    return;
                 }
+                if (!broadcasting || (WatchRivals != null && WatchRivals())) SendProbes();
+                else scanCursor = -1;
 
-                if (send)
-                {
-                    SendAll(socket, probe, targets);
-                    scanCursor = 0;
-                }
-                // Sondage adresse par adresse, étalé sur plusieurs images.
-                if (scanCursor >= 0)
-                {
-                    int end = Math.Min(scanCursor + ScanPerFrame, scanTargets.Count);
-                    for (; scanCursor < end; scanCursor++) Send(socket, probe, scanTargets[scanCursor]);
-                    if (scanCursor >= scanTargets.Count) scanCursor = -1;
-                }
                 while (socket != null && socket.Available > 0)
                 {
                     IPEndPoint sender = null;
                     byte[] data = socket.Receive(ref sender);
-                    if (!TryParse(data, out ushort hostPort, out string version, out int players, out int max, out bool open)) continue;
-                    string address = sender.Address.ToString();
-                    if (version != NetworkVersion.Value)
-                        HostIgnored?.Invoke(address,
-                            "Partie trouvée sur " + address + ", mais avec une autre version du jeu.\nInstallez le même APK sur tous les casques.",
-                            "Game found at " + address + ", but with another version of the game.\nInstall the same APK on every headset.");
-                    else if (!open)
-                        HostIgnored?.Invoke(address,
-                            players >= max ? "La partie de " + address + " est complète (" + players + "/" + max + ")." : "La plongée de " + address + " a déjà commencé.",
-                            players >= max ? "The game at " + address + " is full (" + players + "/" + max + ")." : "The dive at " + address + " has already started.");
-                    else HostFound?.Invoke(address, hostPort);
+                    if (!TryParse(data, sender.Address.ToString(), out LanHost host)) continue;
+                    // Notre propre réponse, revenue par le broadcast.
+                    if (broadcasting && host.Rank == rank) continue;
+                    HostSeen?.Invoke(host);
                 }
             }
             catch (SocketException e)
@@ -186,6 +216,21 @@ namespace Abysses.Network
                 Debug.LogWarning("[Abysses] Erreur découverte LAN : " + e.Message);
                 Stop();
             }
+        }
+
+        /// <summary>Demandes « qui héberge ? » : broadcasts, puis adresse par adresse, étalées sur plusieurs images.</summary>
+        void SendProbes()
+        {
+            if (Time.unscaledTime >= nextProbe)
+            {
+                nextProbe = Time.unscaledTime + probeInterval;
+                SendAll(socket, probe, probeTargets);
+                scanCursor = 0;
+            }
+            if (scanCursor < 0) return;
+            int end = Math.Min(scanCursor + ScanPerFrame, scanTargets.Count);
+            for (; scanCursor < end; scanCursor++) Send(socket, probe, scanTargets[scanCursor]);
+            if (scanCursor >= scanTargets.Count) scanCursor = -1;
         }
 
         static void SendAll(UdpClient client, byte[] message, List<IPEndPoint> to)
@@ -245,17 +290,17 @@ namespace Abysses.Network
         static IPAddress FromUInt(uint v) => new IPAddress(new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v });
 
         /// <summary>Broadcast général + broadcast dirigé de chaque réseau IPv4 actif (ex. 192.168.43.255, 172.20.10.15).</summary>
-        void BuildTargets(ushort targetPort)
+        static void BuildTargets(ushort targetPort, List<IPEndPoint> list)
         {
-            targets.Clear();
-            targets.Add(new IPEndPoint(IPAddress.Broadcast, targetPort));
+            list.Clear();
+            list.Add(new IPEndPoint(IPAddress.Broadcast, targetPort));
             foreach ((IPAddress address, IPAddress mask) in Interfaces())
             {
                 byte[] a = address.GetAddressBytes(), m = mask.GetAddressBytes();
                 var b = new byte[4];
                 for (int i = 0; i < 4; i++) b[i] = (byte)(a[i] | ~m[i]);
                 var endPoint = new IPEndPoint(new IPAddress(b), targetPort);
-                if (!targets.Exists(t => t.Equals(endPoint))) targets.Add(endPoint);
+                if (!list.Exists(t => t.Equals(endPoint))) list.Add(endPoint);
             }
         }
 
@@ -274,6 +319,36 @@ namespace Abysses.Network
             return all.Count > 0 ? all[0] : string.Empty;
         }
 
+        /// <summary>
+        /// Code court de la partie, à dicter à voix haute : la fin de l'adresse de l'hôte (« 57 » pour 192.168.43.57,
+        /// « 12.57 » sur un réseau plus grand qu'un /24). Les casques du même réseau partagent le début. Vide sans réseau.
+        /// </summary>
+        public static string LocalCode()
+        {
+            foreach ((IPAddress address, IPAddress mask) in Interfaces())
+            {
+                byte[] a = address.GetAddressBytes();
+                return mask.GetAddressBytes()[2] == 255 ? a[3].ToString() : a[2] + "." + a[3];
+            }
+            return string.Empty;
+        }
+
+        /// <summary>Adresse complète d'un code court, complétée par le début de notre adresse ; null si le code est incomplet ou faux.</summary>
+        public static string ExpandCode(string code) => ExpandCode(code, LocalAddress());
+
+        public static string ExpandCode(string code, string own)
+        {
+            if (string.IsNullOrEmpty(code)) return null;
+            string[] typed = code.Split('.');
+            if (typed.Length > 4) return null;
+            foreach (string part in typed)
+                if (!byte.TryParse(part, out _)) return null;
+            if (typed.Length == 4) return code;
+            string[] prefix = own.Split('.');
+            if (prefix.Length != 4) return null;
+            return string.Join(".", prefix, 0, 4 - typed.Length) + "." + code;
+        }
+
         static IEnumerable<(IPAddress address, IPAddress mask)> Interfaces()
         {
             var found = new List<(IPAddress, IPAddress)>();
@@ -285,6 +360,9 @@ namespace Abysses.Network
                     foreach (UnicastIPAddressInformation info in nic.GetIPProperties().UnicastAddresses)
                     {
                         if (info.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(info.Address)) continue;
+                        // 169.254.x.x : adresse que l'appareil s'est donnée faute de réseau, injoignable par les autres.
+                        byte[] bytes = info.Address.GetAddressBytes();
+                        if (bytes[0] == 169 && bytes[1] == 254) continue;
                         IPAddress mask = info.IPv4Mask;
                         if (mask == null || mask.Equals(IPAddress.Any)) mask = IPAddress.Parse("255.255.255.0");
                         found.Add((info.Address, mask));
@@ -331,30 +409,26 @@ namespace Abysses.Network
 #endif
         }
 
-        /// <summary>Annonce : « ABYSSES2:port:version:joueurs:max:ouvert ».</summary>
+        /// <summary>Annonce : « ABYSSES2:port:version:joueurs:max:ouvert:rang ».</summary>
         void RefreshAnnouncement()
         {
             string info = SessionInfo != null ? SessionInfo() : "0:4:1";
-            announcement = Encoding.ASCII.GetBytes(Signature + ":" + gamePort + ":" + NetworkVersion.Value + ":" + info);
+            announcement = Encoding.ASCII.GetBytes(Signature + ":" + gamePort + ":" + NetworkVersion.Value + ":" + info + ":" + rank);
         }
 
-        static bool TryParse(byte[] data, out ushort gamePort, out string version, out int players, out int max, out bool open)
+        static bool TryParse(byte[] data, string address, out LanHost host)
         {
-            gamePort = 0;
-            version = string.Empty;
-            players = 0;
-            max = 4;
-            open = true;
-            string message = Encoding.ASCII.GetString(data);
-            string[] parts = message.Split(':');
-            if (parts.Length < 3 || parts[0] != Signature || !ushort.TryParse(parts[1], out gamePort)) return false;
-            version = parts[2];
+            host = new LanHost { Address = address, Version = string.Empty, Max = 4, Open = true, Rank = string.Empty };
+            string[] parts = Encoding.ASCII.GetString(data).Split(':');
+            if (parts.Length < 3 || parts[0] != Signature || !ushort.TryParse(parts[1], out host.Port)) return false;
+            host.Version = parts[2];
             if (parts.Length >= 6)
             {
-                int.TryParse(parts[3], out players);
-                int.TryParse(parts[4], out max);
-                open = parts[5] == "1";
+                int.TryParse(parts[3], out host.Players);
+                int.TryParse(parts[4], out host.Max);
+                host.Open = parts[5] == "1";
             }
+            if (parts.Length >= 7) host.Rank = parts[6];
             return true;
         }
 

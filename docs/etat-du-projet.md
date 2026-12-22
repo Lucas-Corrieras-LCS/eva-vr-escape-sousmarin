@@ -7,6 +7,31 @@
 
 Les **3 étages se jouent de bout en bout**, de la surface jusqu'à la remontée finale, **en solo et à 2 joueurs** dans l'éditeur. Console sans erreur ; seul avertissement : les manettes *simulées* de l'éditeur ne savent pas vibrer (sans conséquence sur le Quest).
 
+## Mise à jour du 2026-12-22 — visuel, fluidité et réseau local, branche `feat/passe-visuelle`
+
+Contient aussi la fusion de l'« Audit visuel P2 » de Jeremy (mer, caillebotis, bouées, final en 3 temps, combinaison plus épaisse).
+
+| Sujet | Avant | Après |
+|-------|-------|-------|
+| Zones d'ombre | noir complet au bas des murs, au sol, sur les caisses | lumière d'appoint par étage : on lit toujours la forme (`AbyssPalette.fill`) |
+| Couleur des lampes | tout rouge à l'étage 2, jaune qui vire au vert aux étages 3 et 4 | lumières désaturées, chaque étage garde sa teinte |
+| Plafonniers | dalles unies écrêtées au blanc | diffuseur texturé (tube, verre strié), un par étage |
+| Liserés des cabines et des vitres | larges bandes cyan | fins et atténués |
+| Cuves du labo | cylindre vert uni | dégradé, traînées et bulles |
+| Plongeurs | casque et visière en aplat fluo | peinture éclairée par la scène, visière sombre |
+| Ciel de la surface | fond uni, nuages en galets, disque pâle | dégradé, soleil et halo, nuages (shader `Abysses/Sky`) |
+| Potences | renfort qui finissait dans le vide | deux jambes de force jusqu'à la flèche |
+| Rayon final | 3 cônes, marches visibles | un cône à bords doux |
+| Flaques | taches sombres | retirées |
+| Menu | boutons étirés, IP à taper | panneau arrondi, un gros bouton « Jouer ensemble », code court |
+| Fluidité | les 4 modules dessinés à travers les murs | tri par module : 2 à 3 fois moins d'objets aux étages 1 à 3 ([`optimisation.md`](optimisation.md)) |
+| Rejoindre en local | se mettre d'accord sur l'hôte | un seul bouton pour tous ([`reseau.md`](reseau.md)) |
+
+Tests : solo 113/113, 2 + pupitre 95/95, rejoindre en local 14/14 (client Mac recompilé), ergonomie 505/505, tri par module 0 vue différente sur 1 344, 0 erreur de console. APK debug compilé.
+
+**À vérifier au casque** : FPS (jamais mesurés), rejoindre à 2 vrais casques, lisibilité des zones sombres sur l'écran LCD du Quest 2.
+**Tous les casques doivent recevoir le même APK** : la version réseau a changé.
+
 ## Mise à jour du 2026-12-17 (soir) — passe visuelle, branche `feat/passe-visuelle`
 
 Partie de `fix/audit-robustesse`. Élément par élément, à partir des captures (`docs/captures/`, 3 nouvelles vues de cabine) :

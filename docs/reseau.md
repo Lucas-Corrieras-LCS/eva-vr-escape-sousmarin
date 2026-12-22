@@ -1,13 +1,27 @@
 # Jouer à plusieurs : guide réseau
 
-## Le cas normal : réseau local (un casque héberge, les autres rejoignent)
+## Le cas normal : même Wi-Fi, un seul bouton
 
 1. Tous les casques sur **le même Wi-Fi** : Wi-Fi d'EVA, ou partage de connexion d'un téléphone.
-2. Sur **un seul** casque : **Héberger la partie**. Le menu affiche « Partie créée », avec son adresse IP.
-3. Sur les autres : **Rejoindre la partie**. Le casque trouve l'hôte tout seul, en 1 à 2 s, 15 s au maximum.
-4. Chacun entre dans sa cabine. Quand tout le monde est à bord, n'importe qui lance la plongée.
+2. Sur **chaque** casque : **Jouer ensemble**. C'est tout. Le premier crée la partie (après environ 3 s de recherche), les autres la rejoignent.
+   Dès qu'une partie est en vue, le bouton devient **Rejoindre l'équipe** avec le nombre de plongeurs qui attendent.
+3. Chacun entre dans sa cabine. Quand tout le monde est à bord, n'importe qui lance la plongée.
 
-Le pupitre du maître du jeu (PC) peut aussi héberger ou rejoindre. Bouton *Rejoindre l'IP* : il suffit de taper l'adresse affichée par l'hôte.
+Deux casques qui appuient en même temps ? Chacun crée sa partie, puis l'un des deux cède et rejoint l'autre tout seul.
+
+### Si un casque ne trouve pas la partie
+
+- Le casque qui a créé la partie affiche un **code** de 1 à 3 chiffres (par exemple 87). Sur l'autre : **Entrer un code**, taper le code, **Rejoindre**.
+  (C'est la fin de son adresse sur le réseau. Sur un grand réseau, le code a deux nombres : 12.57.)
+- **« Version différente »** : la version est écrite en bas du menu, elle doit être la même partout. Réinstaller **le même fichier APK** sur tous les casques :
+  deux APK compilés séparément ne sont pas compatibles, même avec un code identique, si les scènes ont été régénérées entre les deux.
+- **Le code ne marche pas non plus** : le Wi-Fi isole les appareils (école, entreprise). Passer sur un partage de connexion.
+
+### Les autres boutons
+
+- **Partie à part** : crée toujours une nouvelle partie, sans chercher (deux équipes sur le même Wi-Fi).
+- **Par Internet** : voir plus bas.
+- Le pupitre du maître du jeu (PC) peut aussi créer ou rejoindre, par recherche ou par code.
 
 ### Conseils
 
@@ -47,3 +61,16 @@ Tests : partie à 2 + pupitre (le 2e plongeur trouve l'hôte par la découverte 
 | À-coups dans le menu pendant la recherche | ~1 000 sondes envoyées dans la même image chaque seconde | Sondes étalées sur plusieurs images (96 par image) |
 
 Tests : *Abysses → Tests → Partie à 2 + pupitre* (86/86, réseau local) et *Connexion en ligne à 2* (nouveau, 8/8 : session créée, client trouvé par la recherche, toujours connectés après 30 s, plongée à 2).
+
+## Ce qui a changé le 2026-12-22 : rejoindre sans réfléchir
+
+| Avant | Maintenant |
+|-------|------------|
+| Il fallait se mettre d'accord : un seul casque « Héberger », les autres « Rejoindre ». Deux hôtes = deux équipes séparées | Un seul bouton pour tout le monde. Une partie créée automatiquement et restée vide cède devant une équipe déjà formée |
+| Adresse IP complète à taper (`192.168.1.87`) | Code court (`87`) affiché en grand chez l'hôte |
+| La recherche ne démarrait qu'après avoir appuyé | Le menu cherche en permanence : le bouton annonce la partie avant qu'on appuie |
+| Annonce muette après une mise en veille ou un changement de Wi-Fi | Adresses et code recalculés au réveil, annonce relancée si elle est tombée |
+| Deux APK compilés séparément pouvaient se connecter puis se désynchroniser (identifiants réseau des scènes différents) | Ces identifiants font partie de l'empreinte de version : message clair avant la connexion |
+
+Test : *Abysses → Tests → Rejoindre en local* (bouton unique, code, deux hôtes simultanés), rapport dans [`playtest-local.md`](playtest-local.md).
+Il se joue sur un seul Mac : **reste à vérifier avec de vrais casques sur le Wi-Fi du jour J**.

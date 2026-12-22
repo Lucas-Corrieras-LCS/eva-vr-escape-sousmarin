@@ -376,9 +376,9 @@ namespace Abysses.EditorTools
                 veil.transform.SetParent(light.transform.parent, false);
                 veil.transform.position = light.transform.position;
                 veil.type = LightType.Point;
-                veil.color = new Color(1f, 0.38f, 0.16f);
+                veil.color = new Color(1f, 0.56f, 0.34f);
                 veil.range = light.range;
-                veil.intensity = light.intensity * 0.42f;
+                veil.intensity = light.intensity * 0.6f;
                 veil.lightmapBakeType = LightmapBakeType.Baked;
                 veil.shadows = LightShadows.Soft;
                 veil.shadowRadius = 0.2f;
@@ -406,7 +406,7 @@ namespace Abysses.EditorTools
             so.FindProperty("trigger").objectReferenceValue = trigger;
             SetArray(so.FindProperty("neons"), neons.ToArray());
             so.FindProperty("neonOff").objectReferenceValue = m.NeonOff;
-            so.FindProperty("neonOn").objectReferenceValue = m.EmitCyan;
+            so.FindProperty("neonOn").objectReferenceValue = DiffuserMaterial("Habitat", new Color(0.8f, 0.96f, 1f));
             SetArray(so.FindProperty("emergencyLamps"), lamps.ToArray());
             so.FindProperty("emergencyOff").objectReferenceValue = m.WarmBulb;
             so.FindProperty("powerUpSound").objectReferenceValue = Sfx(new GameObject("PowerUpSound"), fx.PowerUp, 1f, 0f);

@@ -35,7 +35,7 @@ namespace Abysses.EditorTools
             Scene scene = NewFloorScene(BallastFloor, out Transform root);
             FloorEnvironment(root, new Color(0.02f, 0.075f, 0.065f), 0.065f, new Color(0.035f, 0.09f, 0.08f), fx.AmbienceLabo);
 
-            Module[] modules = BuildModules(m, root, Shell.Standard, new Color(0.5f, 0.95f, 0.85f), 7f, m.EmitCyan, BallastStyle);
+            Module[] modules = BuildModules(m, root, Shell.Standard, new Color(0.76f, 1f, 0.94f), 7f, DiffuserMaterial("Ballasts", new Color(0.8f, 1f, 0.95f)), BallastStyle);
             foreach (Module mod in modules)
             {
                 Plankton(root, mod, m.PlanktonHabitat, new Color(0.5f, 1f, 0.85f), new Color(0.8f, 1f, 0.9f));
@@ -261,13 +261,11 @@ namespace Abysses.EditorTools
             Barrel(m, t, mod.P(-1.2f, 0f, -s * 3.4f), m.PipeYellow);
             Crate(m, t, mod.P(5.5f, 0f, -s * 3.38f), mod.Facing(0f, s), new Vector3(0.65f, 0.55f, 0.5f));
             PipeColumn(m, t, mod.P(-6.85f, 0f, 3.35f));
-            // Bouche d'évacuation au sol : grille de caoutchouc sur un puisard sombre, flaques autour.
+            // Bouche d'évacuation au sol : grille de caoutchouc sur un puisard sombre.
             Vector3 sump = mod.P(-3.6f, 0f, -s * 1.9f);
             Static(Prim(PrimitiveType.Cube, "Puisard", t, sump + Vector3.up * 0.006f, Quaternion.identity, new Vector3(0.9f, 0.012f, 0.6f), m.Frame, false));
             for (int i = 0; i < 6; i++)
                 Static(Prim(PrimitiveType.Cube, "Grille", t, sump + new Vector3(-0.36f + i * 0.144f, 0.016f, 0f), Quaternion.identity, new Vector3(0.04f, 0.012f, 0.56f), m.Rubber, false));
-            Puddle(m, t, sump + new Vector3(0.6f, 0f, 0.3f), new Vector2(1.1f, 0.7f), 20f);
-            Puddle(m, t, mod.P(2.6f, 0f, s * 2.2f), new Vector2(0.9f, 0.6f), -15f);
             // Panneau d'alerte au-dessus du collecteur.
             Transform sign = Group("Alerte_Inondation", t, mod.P(-7.17f, 2.0f, 0f), mod.Facing(-1f, 0f));
             Static(Prim(PrimitiveType.Cube, "Plaque", sign, new Vector3(0f, 0f, 0.005f), Quaternion.identity, new Vector3(0.9f, 0.16f, 0.01f), m.Hazard, false));

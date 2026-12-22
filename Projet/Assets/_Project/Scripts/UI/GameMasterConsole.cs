@@ -30,7 +30,7 @@ namespace Abysses.UI
         bool active;
         bool showcase;
         bool spectatorJoin = true;
-        string address = "192.168.1.10";
+        string address = "";
         string message = "";
         View view = View.Module0;
         int diverIndex;
@@ -211,11 +211,16 @@ namespace Abysses.UI
             spectatorJoin = GUILayout.Toggle(spectatorJoin, Loc.T(" Pupitre sans avatar (spectateur)", " Console without avatar (spectator)"));
             connection.Spectator = spectatorJoin;
             if (GUILayout.Button(Loc.T("Héberger la partie (réseau local)", "Host the game (local network)"))) connection.HostLan();
-            if (GUILayout.Button(Loc.T("Rejoindre (réseau local, auto)", "Join (local network, auto)"))) connection.JoinLan();
+            string nearby = connection.HasNearbyGame ? "  ·  " + connection.NearbyGame.Players + "/" + connection.NearbyGame.Max : string.Empty;
+            if (GUILayout.Button(Loc.T("Rejoindre (réseau local, auto)", "Join (local network, auto)") + nearby)) connection.JoinLan();
             if (GUILayout.Button(Loc.T("Rejoindre (en ligne)", "Join (online)"))) connection.JoinOnline();
             GUILayout.BeginHorizontal();
             address = GUILayout.TextField(address, GUILayout.Width(200f));
-            if (GUILayout.Button(Loc.T("Rejoindre l'IP", "Join IP"))) connection.JoinDirect(address);
+            // Code court affiché par l'hôte, ou adresse complète.
+            string target = LanDiscovery.ExpandCode(address);
+            GUI.enabled = target != null;
+            if (GUILayout.Button(Loc.T("Rejoindre par code", "Join by code"))) connection.JoinDirect(target);
+            GUI.enabled = true;
             GUILayout.EndHorizontal();
             if (GUILayout.Button(Loc.English ? "Français" : "English")) Loc.Toggle();
         }
