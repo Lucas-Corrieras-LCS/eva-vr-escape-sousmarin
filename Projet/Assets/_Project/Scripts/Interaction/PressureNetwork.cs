@@ -56,6 +56,7 @@ namespace Abysses.Interaction
             if (IsServer)
             {
                 GameStateManager.PhaseChanged += OnPhaseChanged;
+                GameStateManager.ModulesChanged += OnModulesChanged;
                 if (GameStateManager.Instance != null && GameStateManager.Instance.Phase.Value == GamePhase.Playing)
                     ComputeRouting();
             }
@@ -70,12 +71,26 @@ namespace Abysses.Interaction
                 if (stations[i].gauge != null) stations[i].gauge.Objective.StateChanged -= lockHandlers[i];
             }
             Routing.OnValueChanged -= OnRoutingChanged;
-            if (IsServer) GameStateManager.PhaseChanged -= OnPhaseChanged;
+            if (IsServer)
+            {
+                GameStateManager.PhaseChanged -= OnPhaseChanged;
+                GameStateManager.ModulesChanged -= OnModulesChanged;
+            }
         }
 
         void OnPhaseChanged(GamePhase phase)
         {
             if (phase == GamePhase.Playing && Routing.Value < 0) ComputeRouting();
+        }
+
+        /// <summary>
+        /// Un plongeur est parti en plein étage (après le délai de grâce) : l'anneau se referme sans lui. Avant, la jauge
+        /// qu'il pilotait ne bougeait plus jamais et l'étage restait bloqué. Les jauges déjà stabilisées le restent.
+        /// </summary>
+        void OnModulesChanged()
+        {
+            GameStateManager state = GameStateManager.Instance;
+            if (state != null && state.Phase.Value == GamePhase.Playing && Routing.Value >= 0) ComputeRouting();
         }
 
         void ComputeRouting()

@@ -7,6 +7,74 @@
 
 Les **3 étages se jouent de bout en bout**, de la surface jusqu'à la remontée finale, **en solo et à 2 joueurs** dans l'éditeur. Console sans erreur ; seul avertissement : les manettes *simulées* de l'éditeur ne savent pas vibrer (sans conséquence sur le Quest).
 
+## Mise à jour du 2026-12-22 — visuel, fluidité et réseau local, branche `feat/passe-visuelle`
+
+Contient aussi la fusion de l'« Audit visuel P2 » de Jeremy (mer, caillebotis, bouées, final en 3 temps, combinaison plus épaisse).
+
+| Sujet | Avant | Après |
+|-------|-------|-------|
+| Zones d'ombre | noir complet au bas des murs, au sol, sur les caisses | lumière d'appoint par étage : on lit toujours la forme (`AbyssPalette.fill`) |
+| Couleur des lampes | tout rouge à l'étage 2, jaune qui vire au vert aux étages 3 et 4 | lumières désaturées, chaque étage garde sa teinte |
+| Plafonniers | dalles unies écrêtées au blanc | diffuseur texturé (tube, verre strié), un par étage |
+| Liserés des cabines et des vitres | larges bandes cyan | fins et atténués |
+| Cuves du labo | cylindre vert uni | dégradé, traînées et bulles |
+| Plongeurs | casque et visière en aplat fluo | peinture éclairée par la scène, visière sombre |
+| Ciel de la surface | fond uni, nuages en galets, disque pâle | dégradé, soleil et halo, nuages (shader `Abysses/Sky`) |
+| Potences | renfort qui finissait dans le vide | deux jambes de force jusqu'à la flèche |
+| Rayon final | 3 cônes, marches visibles | un cône à bords doux |
+| Flaques | taches sombres | retirées |
+| Menu | boutons étirés, IP à taper | panneau arrondi, un gros bouton « Jouer ensemble », code court |
+| Fluidité | les 4 modules dessinés à travers les murs | tri par module : 2 à 3 fois moins d'objets aux étages 1 à 3 ([`optimisation.md`](optimisation.md)) |
+| Rejoindre en local | se mettre d'accord sur l'hôte | un seul bouton pour tous ([`reseau.md`](reseau.md)) |
+
+Tests : solo 113/113, 2 + pupitre 95/95, rejoindre en local 14/14 (client Mac recompilé), ergonomie 505/505, tri par module 0 vue différente sur 1 344, 0 erreur de console. APK debug compilé.
+
+**À vérifier au casque** : FPS (jamais mesurés), rejoindre à 2 vrais casques, lisibilité des zones sombres sur l'écran LCD du Quest 2.
+**Tous les casques doivent recevoir le même APK** : la version réseau a changé.
+
+## Mise à jour du 2026-12-17 (soir) — passe visuelle, branche `feat/passe-visuelle`
+
+Partie de `fix/audit-robustesse`. Élément par élément, à partir des captures (`docs/captures/`, 3 nouvelles vues de cabine) :
+
+| Élément | Avant | Après |
+|---------|-------|-------|
+| Tous les cylindres et sphères | primitives Unity à facettes (Etage2 : 456 cylindres, 192 sphères de 768 triangles) | maillages lisses biseautés, nombre de côtés selon le rayon réel (10 à 36), sphères allégées |
+| Cabine | murs en carrelage 50 × 25 cm, hublot « bouée » | tôle en panneaux 1,2 × 0,6 m, hublot à collerette d'acier, lèvre en laiton, joint et 24 boulons, ceintures de renfort |
+| Hublots ronds de l'étage 1 | cadre noir + joint = pneu accroché au mur | lèvre en laiton et couronne de boulons sur les deux faces |
+| Étage 4 | liserés au sol et anneau de bobine rose fluo (« boîte de nuit ») | failles bioluminescentes bleu-vert en segments irréguliers (`M_Emit_Abysse`), même teinte en haut de la bobine |
+| Luminaires de plafond | aplat lumineux « dalle de bureau » | grille de protection (longerons, barreaux, embouts), un maillage partagé |
+| Cuves du labo | couvercle = disque noir | acier brossé, bride et 8 boulons |
+| Flaques (étages 1 à 3) | disque noir parfait | 3 ellipses irrégulières, disque plat (le cylindre écrasé donnait sa lightmap à la tranche enterrée : noir) |
+| Algues des hublots océan | lattes vertes droites | rubans ondulés qui s'affinent, feuilles alternées (3 variantes) |
+| Potence de surface | montants plantés dans le pont, gros cylindre noir | platines boulonnées, tambour d'acier entre deux joues |
+| Rayon final (étage 4) | triangle blanc plat | 3 cônes emboîtés : bord doux, cœur plus dense |
+| Plongeurs | membres de 8,5 / 12 cm, peinture fluo | 12 / 15 cm (combinaison), lueur de la peinture 0,55 → 0,38 |
+
+Tests : solo 113/113, 2 + pupitre 92/92 (client Mac recompilé), ergonomie 505/505, 0 erreur de console. Bake des 4 étages OK. **À vérifier au casque** : FPS (davantage de sommets sur les cylindres, quelques objets de plus par luminaire) et lisibilité des plongeurs dans le noir avec la lueur réduite.
+
+## Mise à jour du 2026-12-17 (après-midi) — audit, branche `fix/audit-robustesse`
+
+Partie de `feat/audit-visuel-p0` (passe visuelle de Jeremy, elle-même basée sur `feat/realisme-reseau-enigmes`).
+
+### Vérifié sur la passe de Jeremy
+- Play Mode sans erreur : solo 113/113, 2 + pupitre 86/86 ; shaders `Abysses/Beam`, `Realistic`, `Stylized` compatibles stéréo instanciée (Quest).
+- Seul défaut trouvé : « O₂ » de la signalétique affiché « O□ » (glyphe absent de Barlow Condensed et de la police de secours).
+
+### Corrigé
+| Problème | Effet avant | Correction |
+|---|---|---|
+| Plongeur qui part pour de bon en plein étage (après 30 s de grâce) | Étage 1 : le rythme à frapper s'affichait chez l'absent ; étage 2 : sa jauge n'était plus pilotée ; étage 4 : sa couleur restait dans la séquence du réacteur → étage bloqué sans pupitre MJ | Les énigmes se recalculent sur `ModulesChanged` (mur résolu, anneau des vannes refermé, nouvelle séquence, créature du sonar replacée sur une case univoque) |
+| Étage qui ne se charge pas | Phase figée en descente, relance MJ refusée → redémarrer chaque casque | Retour à la surface |
+| Présence en cabine (bug du 26/11) | Un signal « à bord » perdu n'était jamais renvoyé → descente bloquée | Renvoi chaque seconde tant que l'hôte n'a pas le bon état |
+| « O₂ » | Carré à la place du 2, 12 avertissements par partie | « O2 » |
+
+### Tests
+Solo 113/113 · 2 + pupitre **92/92** (6 nouveaux contrôles de départ en plein étage) · ergonomie 505/505 · en ligne non concluant : l'hôte n'atteint pas le serveur Relay sur le Wi-Fi actuel (à refaire sur un partage de connexion).
+
+### Reste ouvert
+- À 2 joueurs sur des modules non voisins, le mur à frapper et la balance sont résolus d'office (partie plus courte) : prévenir ou réattribuer les modules (à décider).
+- FPS de la passe réaliste + lumières de Jeremy jamais mesurés au casque.
+
 ## Mise à jour du 2026-12-17 — branche `feat/realisme-reseau-enigmes`
 
 Demande : visuels moins « dessin animé », plus propres et réalistes, moins de nausée et de lag ; rejoindre facilement en

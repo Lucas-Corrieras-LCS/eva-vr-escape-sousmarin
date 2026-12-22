@@ -142,15 +142,19 @@ namespace Abysses.EditorTools
         class Mats
         {
             public Material Suit;
-            public Material Hull, Panel, Floor, Glass, EmitCyan, EmitWarm, EmitRed, EmitPurple, Visor, SlotEmpty, StatusIdle, StatusOk, StatusError, Warning, Crate;
+            /// <summary>Liserés lumineux, liquide des cuves, et diffuseurs du plafond (un par étage, voir <see cref="DiffuserMaterial"/>).</summary>
+            public Material EmitStrip, TankLiquid;
+            public Material Hull, Panel, Floor, Glass, EmitCyan, EmitWarm, EmitRed, EmitPurple, EmitAbyss, Visor, SlotEmpty, StatusIdle, StatusOk, StatusError, Warning, Crate;
             public Material FrameEnamel, FrameNav, StateTodo, StateTodoOff, StateSolved;
             public Material Key, ShaftRed, SunShaft, PlanktonHabitat, PlanktonLabo, PlanktonCoeur;
             /// <summary>Néon éteint (panne), lampe de secours ambre, halo de survol, tuyauterie, eau, créatures des hublots.</summary>
             public Material NeonOff, EmitAmber, Highlight, Pipe, Water, Fish, Leviathan, GlowBio, GlowAngler, Snow, Drop;
             // Habillage
             public Material HullDark, Ceiling, Frame, Brass, Rubber, PipeYellow, PipeRed, PipeOxide, PipeGrey, Hazard, Locker, Liquid, WarmBulb;
+            /// <summary>Tôle de la cabine : mêmes panneaux rivetés que la coque, mais à l'échelle d'une cabine (1,2 × 0,6 m).</summary>
+            public Material CabinHull;
             // Étage 2 (laboratoires) : coque peinte claire, faïence, flaques, éclairage de paillasse froid, vapeur.
-            public Material HullLab, LabTile, Puddle, EmitCold, Steam;
+            public Material HullLab, LabTile, EmitCold, Steam;
             public Material[] Screens = new Material[3];
             public Material[] Avatar = new Material[4];
             /// <summary>Liseré mural à la couleur du module : repère discret (lueur faible), pour que les énigmes restent ce qui brille le plus.</summary>
@@ -170,6 +174,7 @@ namespace Abysses.EditorTools
             {
                 // Peu métalliques : un métal ne renvoie presque pas de lumière diffuse, les lightmaps n'auraient aucun effet.
                 Hull = LitTex("M_Hull", new Color(0.5f, 0.57f, 0.62f), 0.3f, 0.5f, art.HullAlbedo, art.HullNormal, 1f),
+                CabinHull = LitTex("M_CabinHull", new Color(0.52f, 0.56f, 0.58f), 0.35f, 0.5f, art.HullAlbedo, art.HullNormal, 1f),
                 HullDark = LitTex("M_HullDark", new Color(0.2f, 0.23f, 0.27f), 0.4f, 0.45f, art.HullAlbedo, art.HullNormal, 1f),
                 Ceiling = LitTex("M_Ceiling", new Color(0.42f, 0.46f, 0.5f), 0.3f, 0.35f, art.CeilingAlbedo, art.CeilingNormal, 1f),
                 Floor = LitTex("M_Floor", new Color(0.62f, 0.64f, 0.66f), 0.55f, 0.5f, art.PlateAlbedo, art.PlateNormal, 1f),
@@ -194,14 +199,20 @@ namespace Abysses.EditorTools
                 HullLab = LitTex("M_HullLab", new Color(0.8f, 0.78f, 0.73f), 0.15f, 0.5f, art.HullAlbedo, art.HullNormal, 1f),
                 LabTile = LitTex("M_LabTile", new Color(0.9f, 0.94f, 0.94f), 0f, 0.7f, art.LabTileAlbedo, art.LabTileNormal, 1f),
                 // Sol mouillé plutôt que flaque noire : même tôle, plus sombre, reliefs noyés, très lisse.
-                Puddle = LitTex("M_Puddle", new Color(0.3f, 0.31f, 0.32f), 0.3f, 0.94f, art.PlateAlbedo, art.PlateNormal, 0.25f),
+                // Non métallique et à peine plus sombre que le sol : l'ancienne version (métal 0,3) reflétait le plafond noir = trou noir au sol.
                 EmitCold = Lit("M_Emit_Cold", new Color(0.2f, 0.22f, 0.24f), 0f, 0.5f, new Color(0.75f, 0.95f, 1f) * 2.2f),
                 Steam = Additive("M_Steam", "Universal Render Pipeline/Particles/Unlit", new Color(1f, 0.9f, 0.85f, 0.1f), fx.Dot),
                 Glass = Transparent("M_Glass", new Color(0.35f, 0.65f, 0.75f, 0.18f), false),
-                EmitCyan = Lit("M_Emit_Cyan", new Color(0.05f, 0.2f, 0.25f), 0f, 0.5f, new Color(0.2f, 0.85f, 1f) * 2.5f),
+                // Sans HDR, tout ce qui dépasse 1 est écrêté : à ×2,5, ce cyan sortait en aplat presque blanc.
+                EmitCyan = Lit("M_Emit_Cyan", new Color(0.05f, 0.2f, 0.25f), 0f, 0.5f, new Color(0.24f, 0.82f, 0.95f)),
+                // Liserés de repérage (cabines, pied des vitres) : discrets, ils bordent sans éblouir.
+                EmitStrip = Lit("M_Emit_Lisere", new Color(0.04f, 0.14f, 0.17f), 0f, 0.6f, new Color(0.1f, 0.44f, 0.54f)),
+                TankLiquid = Lit("M_Cuve_Liquide", new Color(0.03f, 0.14f, 0.09f), 0f, 0.9f, new Color(0.24f, 0.86f, 0.52f)),
                 EmitWarm = Lit("M_Emit_Warm", new Color(0.25f, 0.15f, 0.05f), 0f, 0.5f, new Color(1f, 0.55f, 0.25f) * 2f),
                 EmitRed = Lit("M_Emit_Red", new Color(0.25f, 0.02f, 0.02f), 0f, 0.5f, new Color(1f, 0.1f, 0.05f) * 2f),
                 EmitPurple = Lit("M_Emit_Purple", new Color(0.12f, 0.03f, 0.2f), 0f, 0.5f, new Color(0.6f, 0.2f, 1f) * 2.5f),
+                // Bioluminescence des failles (étage 4) : bleu-vert profond et retenu. L'ancien violet saturé virait au rose néon.
+                EmitAbyss = Lit("M_Emit_Abysse", new Color(0.02f, 0.07f, 0.09f), 0f, 0.6f, new Color(0.12f, 0.62f, 0.72f) * 1.3f),
                 Visor = Lit("M_Visor", new Color(0.02f, 0.03f, 0.05f), 0.9f, 0.95f),
                 SlotEmpty = Unlit("M_SlotEmpty", new Color(0.05f, 0.06f, 0.07f)),
                 StatusIdle = Lit("M_Status_Idle", Color.black, 0f, 0.5f, new Color(1f, 0.6f, 0.1f) * 2f),
@@ -215,8 +226,8 @@ namespace Abysses.EditorTools
                 StateSolved = Lit("M_Etat_Resolu", new Color(0.02f, 0.2f, 0.06f), 0f, 0.5f, new Color(0.25f, 1f, 0.4f) * 1.6f),
                 Warning = Transparent("M_ZoneWarning", new Color(0.8f, 0.05f, 0.02f, 0f), true),
                 Key = LitTex("M_Key", new Color(0.09f, 0.1f, 0.11f), 0.1f, 0.45f, art.RubberAlbedo, art.RubberNormal, 1f),
-                ShaftRed = Additive("M_Shaft_Red", "Universal Render Pipeline/Unlit", new Color(1f, 0.12f, 0.05f, 0.14f), fx.ShaftGradient),
-                SunShaft = Additive("M_Shaft_Sun", "Universal Render Pipeline/Unlit", new Color(0.75f, 0.92f, 1f, 0.35f), fx.ShaftGradient),
+                ShaftRed = Beam("M_Shaft_Red", new Color(1f, 0.16f, 0.07f, 0.2f), 1.6f),
+                SunShaft = Beam("M_Shaft_Sun", new Color(0.75f, 0.92f, 1f, 0.4f), 1.4f),
                 PlanktonHabitat = Additive("M_Plankton_Habitat", "Universal Render Pipeline/Particles/Unlit", new Color(0.6f, 0.95f, 1f, 0.5f), fx.Dot),
                 PlanktonLabo = Additive("M_Plankton_Labo", "Universal Render Pipeline/Particles/Unlit", new Color(1f, 0.6f, 0.35f, 0.35f), fx.Dot),
                 PlanktonCoeur = Additive("M_Plankton_Coeur", "Universal Render Pipeline/Particles/Unlit", new Color(1f, 1f, 1f, 0.8f), fx.Dot),
@@ -232,6 +243,8 @@ namespace Abysses.EditorTools
                 Snow = Additive("M_MarineSnow", "Universal Render Pipeline/Particles/Unlit", new Color(0.85f, 0.95f, 1f, 0.45f), fx.Dot),
                 Drop = Additive("M_Drop", "Universal Render Pipeline/Particles/Unlit", new Color(0.7f, 0.9f, 1f, 0.8f), fx.Dot),
             };
+            m.TankLiquid.SetTexture("_EmissionMap", AbyssesContent.Png("T_Cuve", AbyssesContent.TankPixels(128, 256), 128, 256, false, false));
+            EditorUtility.SetDirty(m.TankLiquid);
             m.Leviathan.SetTexture("_BaseMap", fx.Leviathan);
             // Vue depuis l'intérieur : la silhouette doit rester visible quel que soit le côté.
             m.Leviathan.SetFloat("_Cull", (float)CullMode.Off);
@@ -331,6 +344,31 @@ namespace Abysses.EditorTools
         {
             Material material = Lit(name, new Color(0.02f, 0.03f, 0.04f), 0f, 0.85f, Color.white * 1.4f);
             material.SetTexture("_EmissionMap", image);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>Rayon de lumière : cône additif dont les bords s'effacent (shader Abysses/Beam), sans arête ni marche visible.</summary>
+        static Material Beam(string name, Color color, float edgePower)
+        {
+            Material material = GetOrCreate(name, "Abysses/Beam");
+            material.SetColor("_BaseColor", color);
+            material.SetTexture("_BaseMap", fx.ShaftGradient);
+            material.SetFloat("_NearFade", 1f);
+            material.SetFloat("_EdgePower", edgePower);
+            material.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Diffuseur de plafonnier : tube visible derrière un verre prismatique, plus sombre vers les bords. L'ancien matériau
+        /// uni, écrêté à 1, faisait une dalle blanche ou saumon sans matière.
+        /// </summary>
+        static Material DiffuserMaterial(string name, Color light)
+        {
+            Material material = Lit("M_Diffuseur_" + name, new Color(0.2f, 0.22f, 0.24f), 0f, 0.5f, light);
+            material.SetTexture("_EmissionMap", AbyssesContent.Png("T_Diffuseur", AbyssesContent.DiffuserPixels(64, 256), 64, 256, false, true));
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -481,6 +519,9 @@ namespace Abysses.EditorTools
 
         static GameObject BuildCabinPrefab(Mats m)
         {
+            // Avant : panneaux de 50 × 25 cm (texture de coque à 1 motif par mètre) → la cabine ressemblait à une boîte carrelée.
+            m.CabinHull.SetTextureScale("_BaseMap", new Vector2(0.42f, 0.42f));
+            EditorUtility.SetDirty(m.CabinHull);
             var root = new GameObject("Cabin");
             var cabin = root.AddComponent<ElevatorCabin>();
             Transform t = root.transform;
@@ -496,7 +537,7 @@ namespace Abysses.EditorTools
             // Dôme : sa moitié basse reste cachée dans l'épaisseur du toit (rien ne dépasse à l'intérieur).
             Static(Prim(PrimitiveType.Sphere, "Dome", t, new Vector3(0f, h + 0.35f, 0f), Quaternion.identity, new Vector3(2.2f, 0.6f, 2.2f), m.HullDark, false));
             Static(AbyssesArt.MeshObject("Anneau_Dome", t, art.Ring, new Vector3(0f, h + 0.12f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(2.35f, 2.35f, 0.08f), m.EmitCyan));
-            Static(Prim(PrimitiveType.Cube, "Wall_Back", t, new Vector3(0f, h / 2f, -half), Quaternion.identity, new Vector3(inner + 2 * w, h, w), m.Hull, true));
+            Static(Prim(PrimitiveType.Cube, "Wall_Back", t, new Vector3(0f, h / 2f, -half), Quaternion.identity, new Vector3(inner + 2 * w, h, w), m.CabinHull, true));
 
             // Murs latéraux percés d'un hublot rond (on voit les bulles défiler pendant la descente).
             foreach (float side in new[] { -1f, 1f })
@@ -504,15 +545,43 @@ namespace Abysses.EditorTools
                 string n = side < 0 ? "L" : "R";
                 float x = side * half;
                 float low = holeY - hole / 2f, high = holeY + hole / 2f, jamb = (inner - hole) / 2f;
-                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Low", t, new Vector3(x, low / 2f, 0f), Quaternion.identity, new Vector3(w, low, inner), m.Hull, true));
-                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_High", t, new Vector3(x, (high + h) / 2f, 0f), Quaternion.identity, new Vector3(w, h - high, inner), m.Hull, true));
-                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Front", t, new Vector3(x, holeY, hole / 2f + jamb / 2f), Quaternion.identity, new Vector3(w, hole, jamb), m.Hull, true));
-                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Rear", t, new Vector3(x, holeY, -hole / 2f - jamb / 2f), Quaternion.identity, new Vector3(w, hole, jamb), m.Hull, true));
+                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Low", t, new Vector3(x, low / 2f, 0f), Quaternion.identity, new Vector3(w, low, inner), m.CabinHull, true));
+                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_High", t, new Vector3(x, (high + h) / 2f, 0f), Quaternion.identity, new Vector3(w, h - high, inner), m.CabinHull, true));
+                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Front", t, new Vector3(x, holeY, hole / 2f + jamb / 2f), Quaternion.identity, new Vector3(w, hole, jamb), m.CabinHull, true));
+                Static(Prim(PrimitiveType.Cube, "Wall_" + n + "_Rear", t, new Vector3(x, holeY, -hole / 2f - jamb / 2f), Quaternion.identity, new Vector3(w, hole, jamb), m.CabinHull, true));
                 Static(Prim(PrimitiveType.Cube, "Window_" + n, t, new Vector3(x, holeY, 0f), Quaternion.identity, new Vector3(0.02f, hole, hole), m.Glass, false));
-                // Cadre rond épais : son bord extérieur couvre les coins du trou carré, son ouverture (70 cm) est plus
-                // petite que le trou (76 cm) : on ne voit jamais d'arête carrée, ni de face ni en biais.
-                Mesh porthole = AbyssesArt.FrameMesh(1.16f, 1.16f, 0.58f, 0.23f, w + 0.06f);
-                Static(AbyssesArt.MeshObject("Hublot_" + n, t, porthole, new Vector3(x, holeY, 0f), Quaternion.Euler(0f, 90f, 0f), Vector3.one, m.Brass));
+                // Hublot de caisson. Collerette d'acier épaisse : son bord extérieur couvre les coins du trou carré, son ouverture
+                // (70 cm) est plus petite que le trou (76 cm) : on ne voit jamais d'arête carrée, ni de face ni en biais.
+                // Avant : un seul anneau de laiton uni, lu comme une bouée. Maintenant : collerette sombre, lèvre de laiton
+                // en saillie, joint caoutchouc, couronne de 12 boulons sur chaque face.
+                Quaternion faceSide = Quaternion.Euler(0f, 90f, 0f);
+                float collarDepth = w + 0.06f;
+                Static(AbyssesArt.MeshObject("Hublot_" + n, t, AbyssesArt.FrameMesh(1.16f, 1.16f, 0.58f, 0.23f, collarDepth), new Vector3(x, holeY, 0f), faceSide, Vector3.one, m.Frame));
+                Static(AbyssesArt.MeshObject("Hublot_Levre_" + n, t, AbyssesArt.FrameMesh(0.78f, 0.78f, 0.39f, 0.05f, w + 0.12f), new Vector3(x, holeY, 0f), faceSide, Vector3.one, m.Brass));
+                Static(AbyssesArt.MeshObject("Hublot_Joint_" + n, t, AbyssesArt.FrameMesh(0.7f, 0.7f, 0.35f, 0.025f, w + 0.03f), new Vector3(x, holeY, 0f), faceSide, Vector3.one, m.Rubber));
+                for (int b = 0; b < 12; b++)
+                {
+                    float a = (b + 0.5f) * Mathf.PI * 2f / 12f;
+                    foreach (float face in new[] { -1f, 1f })
+                        Static(Prim(PrimitiveType.Cylinder, "Boulon", t, new Vector3(x + face * (collarDepth / 2f + 0.006f), holeY + Mathf.Sin(a) * 0.48f, Mathf.Cos(a) * 0.48f),
+                            Quaternion.Euler(0f, 0f, 90f), new Vector3(0.04f, 0.008f, 0.04f), m.Brass, false));
+                }
+            }
+
+            // Ceintures de renfort (acier sombre) en bas et en haut de la caisse, entre les poteaux d'angle ; en façade, de part
+            // et d'autre de la porte. Elles cassent les grands aplats et donnent l'échelle d'un engin lourd.
+            const float ribH = 0.09f, ribT = 0.04f, ribLen = 2f * half - 0.3f;
+            foreach (float y in new[] { 0.45f, 2.42f })
+            {
+                foreach (float side in new[] { -1f, 1f })
+                    Static(Prim(PrimitiveType.Cube, "Ceinture", t, new Vector3(side * (half + w / 2f + ribT / 2f), y, 0f), Quaternion.identity, new Vector3(ribT, ribH, ribLen), m.Frame, false));
+                Static(Prim(PrimitiveType.Cube, "Ceinture", t, new Vector3(0f, y, -(half + w / 2f + ribT / 2f)), Quaternion.identity, new Vector3(ribLen, ribH, ribT), m.Frame, false));
+                // Façade : la ceinture du haut passe au-dessus de l'encadrement de porte (haut à 2,31 m).
+                if (y > 2f)
+                    Static(Prim(PrimitiveType.Cube, "Ceinture", t, new Vector3(0f, y, half + w / 2f + ribT / 2f), Quaternion.identity, new Vector3(ribLen, ribH, ribT), m.Frame, false));
+                else
+                    foreach (float side in new[] { -1f, 1f })
+                        Static(Prim(PrimitiveType.Cube, "Ceinture", t, new Vector3(side * 0.94f, y, half + w / 2f + ribT / 2f), Quaternion.identity, new Vector3(0.36f, ribH, ribT), m.Frame, false));
             }
 
             // Poteaux d'angle arrondis : la cabine perd son air de boîte.
@@ -520,13 +589,13 @@ namespace Abysses.EditorTools
             {
                 var corner = new Vector3(c.x * half, h / 2f, c.y * half);
                 Static(Prim(PrimitiveType.Cylinder, "Poteau", t, corner, Quaternion.identity, new Vector3(0.3f, h / 2f + 0.05f, 0.3f), m.HullDark, false));
-                Static(Prim(PrimitiveType.Cube, "Feu", t, corner + new Vector3(c.x * 0.13f, 0.4f, c.y * 0.13f), Quaternion.Euler(0f, 45f, 0f), new Vector3(0.04f, 1.2f, 0.04f), m.EmitCyan, false));
+                Static(Prim(PrimitiveType.Cube, "Feu", t, corner + new Vector3(c.x * 0.13f, 0.4f, c.y * 0.13f), Quaternion.Euler(0f, 45f, 0f), new Vector3(0.02f, 1.1f, 0.045f), m.EmitStrip, false));
             }
 
             // Façade avant avec ouverture de porte (1,2 m x 2,2 m), encadrement rayé.
-            Static(Prim(PrimitiveType.Cube, "Front_L", t, new Vector3(-0.95f, h / 2f, half), Quaternion.identity, new Vector3(0.7f, h, w), m.Hull, true));
-            Static(Prim(PrimitiveType.Cube, "Front_R", t, new Vector3(0.95f, h / 2f, half), Quaternion.identity, new Vector3(0.7f, h, w), m.Hull, true));
-            Static(Prim(PrimitiveType.Cube, "Front_Top", t, new Vector3(0f, 2.4f, half), Quaternion.identity, new Vector3(1.2f, 0.4f, w), m.Hull, false));
+            Static(Prim(PrimitiveType.Cube, "Front_L", t, new Vector3(-0.95f, h / 2f, half), Quaternion.identity, new Vector3(0.7f, h, w), m.CabinHull, true));
+            Static(Prim(PrimitiveType.Cube, "Front_R", t, new Vector3(0.95f, h / 2f, half), Quaternion.identity, new Vector3(0.7f, h, w), m.CabinHull, true));
+            Static(Prim(PrimitiveType.Cube, "Front_Top", t, new Vector3(0f, 2.4f, half), Quaternion.identity, new Vector3(1.2f, 0.4f, w), m.CabinHull, false));
             Static(AbyssesArt.MeshObject("Cadre_Porte", t, AbyssesArt.FrameMesh(1.42f, 2.42f, 0.12f, 0.11f, w + 0.08f), new Vector3(0f, 1.1f, half), Quaternion.identity, Vector3.one, m.Hazard));
             GameObject leftDoor = Prim(PrimitiveType.Cube, "Door_L", t, new Vector3(-0.3f, 1.1f, half - 0.08f), Quaternion.identity, new Vector3(0.62f, 2.2f, 0.05f), m.Locker, false);
             GameObject rightDoor = Prim(PrimitiveType.Cube, "Door_R", t, new Vector3(0.3f, 1.1f, half - 0.08f), Quaternion.identity, new Vector3(0.62f, 2.2f, 0.05f), m.Locker, false);
@@ -571,6 +640,7 @@ namespace Abysses.EditorTools
             bubblesRight.transform.SetParent(bubblesLeft.transform, true);
             DescentStreaks(m, bubblesLeft, half);
             CabinDescentParts(t);
+            CombineCabin(t, leftDoor, rightDoor, depthGo, Find(t, "DescentShroud").gameObject);
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true)) r.renderingLayerMask |= CabinLayer;
 
             var rumble = root.AddComponent<AudioSource>();
@@ -590,6 +660,41 @@ namespace Abysses.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return SavePrefab(root, PrefabDir + "/Cabin.prefab");
+        }
+
+        /// <summary>
+        /// Coque et accastillage de la cabine fusionnés par matériau : une centaine de pièces (48 boulons) × 4 cabines
+        /// coûtait plus d'appels de rendu qu'un module entier. Les colliders restent sur les pièces d'origine.
+        /// </summary>
+        static void CombineCabin(Transform cabin, params GameObject[] separate)
+        {
+            var groups = new Dictionary<Material, List<CombineInstance>>();
+            var emptied = new List<GameObject>();
+            foreach (MeshFilter filter in cabin.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var renderer = filter.GetComponent<MeshRenderer>();
+                if (renderer == null || filter.sharedMesh == null || System.Array.IndexOf(separate, filter.gameObject) >= 0) continue;
+                if (filter.GetComponent<TMP_Text>() != null) continue;
+                if (!groups.TryGetValue(renderer.sharedMaterial, out List<CombineInstance> list)) groups[renderer.sharedMaterial] = list = new List<CombineInstance>();
+                list.Add(new CombineInstance { mesh = filter.sharedMesh, transform = cabin.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                Object.DestroyImmediate(renderer);
+                emptied.Add(filter.gameObject);
+                Object.DestroyImmediate(filter);
+            }
+            foreach (GameObject go in emptied)
+                if (go.transform.childCount == 0 && go.GetComponents<Component>().Length == 1) Object.DestroyImmediate(go);
+            foreach (KeyValuePair<Material, List<CombineInstance>> entry in groups)
+            {
+                var mesh = new Mesh { name = "Cabine_" + entry.Key.name };
+                mesh.CombineMeshes(entry.Value.ToArray(), true, true);
+                mesh.RecalculateBounds();
+                var go = new GameObject("Coque_" + entry.Key.name);
+                go.transform.SetParent(cabin, false);
+                go.AddComponent<MeshFilter>().sharedMesh = SurfaceMesh("Cabine_" + entry.Key.name, mesh);
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = entry.Key;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
         static ParticleSystem Bubbles(Transform parent, Vector3 localPosition, bool loop = true)
@@ -666,7 +771,49 @@ namespace Abysses.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             root = new GameObject("Etage" + floor).transform;
+            Portals.Clear();
+            portalsOpenHall = false;
             return scene;
+        }
+
+        /// <summary>Ouvertures des modules de l'étage en cours de construction, pour le tri par module (<see cref="ModuleVisibility"/>).</summary>
+        static readonly List<ModuleVisibility.Portal> Portals = new List<ModuleVisibility.Portal>();
+        static bool portalsOpenHall;
+
+        /// <summary>Note les ouvertures d'un mur (a → b) du module : vers un autre module, ou vers l'océan (target = -1).</summary>
+        static void AddPortals(int quadrant, int target, Vector3 a, Vector3 b, List<Opening> openings)
+        {
+            if (openings == null) return;
+            Vector3 dir = (b - a).normalized;
+            foreach (Opening o in openings)
+                Portals.Add(new ModuleVisibility.Portal
+                {
+                    Quadrant = quadrant, Target = target,
+                    Min = a + dir * (o.Along - o.Width / 2f) + Vector3.up * o.Bottom,
+                    Max = a + dir * (o.Along + o.Width / 2f) + Vector3.up * o.Top,
+                });
+        }
+
+        static void AddModuleVisibility(Scene scene)
+        {
+            GameObject floor = null;
+            foreach (GameObject go in scene.GetRootGameObjects())
+                if (go.name.StartsWith("Etage")) floor = go;
+            var visibility = floor.AddComponent<ModuleVisibility>();
+            var so = new SerializedObject(visibility);
+            SerializedProperty list = so.FindProperty("portals");
+            list.arraySize = Portals.Count;
+            for (int i = 0; i < Portals.Count; i++)
+            {
+                SerializedProperty p = list.GetArrayElementAtIndex(i);
+                p.FindPropertyRelative("Quadrant").intValue = Portals[i].Quadrant;
+                p.FindPropertyRelative("Target").intValue = Portals[i].Target;
+                p.FindPropertyRelative("Min").vector3Value = Portals[i].Min;
+                p.FindPropertyRelative("Max").vector3Value = Portals[i].Max;
+            }
+            so.FindProperty("openHall").boolValue = portalsOpenHall;
+            so.FindProperty("roomHeight").floatValue = WallHeight;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void SaveScene(Scene scene, string name)
@@ -679,6 +826,7 @@ namespace Abysses.EditorTools
             {
                 DressDetails(scene, floorIndex);
                 StyleFloor(scene, floorIndex);
+                AddModuleVisibility(scene);
             }
             EditorSceneManager.SaveScene(scene, path);
 
@@ -775,6 +923,8 @@ namespace Abysses.EditorTools
                 new Opening(mod.Center.z - 1.5f - r.yMin, 0.5f, 0.9f, 1.4f),
             };
             Wall(m, t, "Wall_Partner", new Vector3(partnerX, 0f, r.yMin), new Vector3(partnerX, 0f, r.yMax), partnerOpenings, true, open, hull);
+            AddPortals(mod.Q, mod.Partner, new Vector3(partnerX, 0f, r.yMin), new Vector3(partnerX, 0f, r.yMax), partnerOpenings);
+            portalsOpenHall |= open;
             Wall(m, t, "Wall_Back", new Vector3(backX, 0f, r.yMin), new Vector3(backX, 0f, r.yMax), null, false, false, hull);
 
             // Long mur partagé avec le voisin du dessus/dessous (axe X).
@@ -788,11 +938,13 @@ namespace Abysses.EditorTools
                     neighborOpenings.Add(new Opening(mod.Center.x + mod.Sx * 2f - r.xMin, 0.5f, 0.9f, 1.4f));
             }
             Wall(m, t, "Wall_Neighbor", new Vector3(r.xMin, 0f, sharedZ), new Vector3(r.xMax, 0f, sharedZ), neighborOpenings, true, open, hull);
+            AddPortals(mod.Q, mod.Q ^ 2, new Vector3(r.xMin, 0f, sharedZ), new Vector3(r.xMax, 0f, sharedZ), neighborOpenings);
             // Mur extérieur : deux hublots sur l'océan (créatures, neige marine, bioluminescence derrière), aux deux bouts du module.
             var oceanWindows = new List<Opening>();
             foreach (float x in OceanWindowX)
                 oceanWindows.Add(new Opening(mod.Center.x + mod.Sx * x - r.xMin, OceanWindowWidth, 1.05f, 1.95f, true));
             Wall(m, t, "Wall_Outer", new Vector3(r.xMin, 0f, outerZ), new Vector3(r.xMax, 0f, outerZ), oceanWindows, true, false, hull);
+            AddPortals(mod.Q, -1, new Vector3(r.xMin, 0f, outerZ), new Vector3(r.xMax, 0f, outerZ), oceanWindows);
             // Vitres sur l'océan : hors lightmap et sans sondes, sinon l'applique voisine y est bakée en jaune et on ne voit plus le noir du large.
             foreach (Renderer pane in t.Find("Wall_Outer").GetComponentsInChildren<Renderer>())
             {
@@ -928,6 +1080,28 @@ namespace Abysses.EditorTools
             light.shadowRadius = 0.1f;
         }
 
+        static Mesh fixtureGrille;
+
+        /// <summary>
+        /// Grille de protection sous le diffuseur (longerons, barreaux, embouts) : casse l'aplat lumineux qui faisait « dalle LED de bureau ».
+        /// Un seul maillage partagé par tous les luminaires : un objet de plus par luminaire, pas onze.
+        /// </summary>
+        static Mesh FixtureGrille()
+        {
+            if (fixtureGrille != null) return fixtureGrille;
+            Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var parts = new List<CombineInstance>();
+            void Bar(Vector3 position, Vector3 size) => parts.Add(new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(position, Quaternion.identity, size) });
+            foreach (float x in new[] { -0.135f, 0.135f }) Bar(new Vector3(x, 0f, 0f), new Vector3(0.014f, 0.022f, 2.3f));
+            for (int i = 0; i < 7; i++) Bar(new Vector3(0f, -0.004f, -1.02f + i * 0.34f), new Vector3(0.28f, 0.01f, 0.014f));
+            foreach (float z in new[] { -1.19f, 1.19f }) Bar(new Vector3(0f, 0.02f, z), new Vector3(0.38f, 0.07f, 0.03f));
+            var mesh = new Mesh { name = "Grille_Luminaire" };
+            mesh.CombineMeshes(parts.ToArray(), true, true);
+            mesh.RecalculateBounds();
+            Unwrapping.GenerateSecondaryUVSet(mesh);
+            return fixtureGrille = SurfaceMesh("Grille_Luminaire", mesh);
+        }
+
         /// <summary>Luminaires encastrés : caisson sombre + diffuseur lumineux, une lumière bakée sous chacun.</summary>
         static void CeilingFixtures(Mats m, Transform t, Module mod, Material diffuser, Color lightColor, float totalIntensity)
         {
@@ -936,6 +1110,7 @@ namespace Abysses.EditorTools
             {
                 Box("Caisson", t, mod.P(x, WallHeight - 0.05f, 0f), Quaternion.identity, new Vector3(0.36f, 0.1f, 2.4f), m.HullDark, 2f);
                 Static(Prim(PrimitiveType.Cube, "Diffuseur", t, mod.P(x, WallHeight - 0.105f, 0f), Quaternion.identity, new Vector3(0.24f, 0.02f, 2.25f), diffuser, false));
+                Static(AbyssesArt.MeshObject("Grille_Luminaire", t, FixtureGrille(), mod.P(x, WallHeight - 0.13f, 0f), Quaternion.identity, Vector3.one, m.Frame));
 
                 var lightGo = new GameObject("Light");
                 lightGo.transform.SetParent(t, false);
@@ -983,7 +1158,8 @@ namespace Abysses.EditorTools
                 // Paroi vitrée toute hauteur : montants tous les 2,5 m, liseré lumineux au sol.
                 Piece("Glass", 0f, length, 0.05f, WallHeight - 0.15f, m.Glass, 0.03f, true);
                 Piece("Top", 0f, length, WallHeight - 0.15f, WallHeight, m.HullDark, WallThickness, true);
-                Piece("Sill", 0f, length, 0f, 0.05f, m.EmitCyan, WallThickness, true);
+                Piece("Sill", 0f, length, 0f, 0.05f, m.HullDark, WallThickness, true);
+                Piece("Lisere", 0f, length, 0.05f, 0.062f, m.EmitStrip, WallThickness * 0.5f, false);
                 // Montants intermédiaires seulement : aux extrémités, les poteaux d'angle (ou l'angle vitré ouvert sur le réacteur) suffisent.
                 // Nombre impair de panneaux : aucun montant dans l'axe de la porte de cabine (centre du module).
                 int panes = Mathf.Max(1, Mathf.RoundToInt(length / 2.5f));
@@ -1020,11 +1196,33 @@ namespace Abysses.EditorTools
                             ? AbyssesArt.FrameMesh(o.Width - 0.06f, o.Top - o.Bottom - 0.06f, (o.Width - 0.06f) / 2f, 0.04f, WallThickness + 0.1f)
                             : AbyssesArt.FrameMesh(o.Width + 0.04f, o.Top - o.Bottom + 0.04f, 0.16f, 0.06f, WallThickness + 0.02f);
                         Static(AbyssesArt.MeshObject("Joint_Hublot", t, seal, center, Quaternion.LookRotation(normal, Vector3.up), Vector3.one, m.Rubber));
+                        if (o.Round) PortholeTrim(m, t, center, normal, o.Width, WallThickness + 0.08f);
                     }
                     cursor = end;
                 }
             }
             Piece("Segment", cursor, length, 0f, WallHeight, hull, WallThickness, true);
+        }
+
+        /// <summary>
+        /// Hublot rond entre deux modules (étage 1) : lèvre de laiton en saillie et couronne de 12 boulons sur chaque face.
+        /// Avant : cadre noir uni + joint caoutchouc, lu comme un pneu accroché au mur.
+        /// </summary>
+        static void PortholeTrim(Mats m, Transform parent, Vector3 center, Vector3 normal, float opening, float collarDepth)
+        {
+            Quaternion facing = Quaternion.LookRotation(normal, Vector3.up);
+            Static(AbyssesArt.MeshObject("Levre_Hublot", parent, AbyssesArt.FrameMesh(opening + 0.04f, opening + 0.04f, (opening + 0.04f) / 2f, 0.05f, collarDepth + 0.06f),
+                center, facing, Vector3.one, m.Brass));
+            Vector3 right = Vector3.Cross(Vector3.up, normal).normalized;
+            float radius = opening / 2f + 0.1f;
+            Quaternion bolt = facing * Quaternion.Euler(90f, 0f, 0f);
+            for (int b = 0; b < 12; b++)
+            {
+                float a = (b + 0.5f) * Mathf.PI * 2f / 12f;
+                Vector3 ring = center + right * (Mathf.Cos(a) * radius) + Vector3.up * (Mathf.Sin(a) * radius);
+                foreach (float face in new[] { -1f, 1f })
+                    Static(Prim(PrimitiveType.Cylinder, "Boulon", parent, ring + normal * (face * (collarDepth / 2f + 0.006f)), bolt, new Vector3(0.04f, 0.008f, 0.04f), m.Brass, false));
+            }
         }
 
         static Module[] BuildModules(Mats m, Transform root, Shell shell, Color lightColor, float lightIntensity, Material strip, int floor)
@@ -1081,10 +1279,8 @@ namespace Abysses.EditorTools
             Crate(m, t, mod.P(5.3f, 0f, -s * 3.35f), mod.Facing(0f, s), new Vector3(0.7f, 0.55f, 0.55f));
             PipeColumn(m, t, mod.P(-6.85f, 0f, 3.35f));
             SampleCabinet(m, t, mod.P(-7.2f + 0.24f, 0f, 1.25f), mod.Facing(-1f, 0f));
-            // Fuite de pression : jet de vapeur sur la conduite du plafond, flaques au sol.
+            // Fuite de pression : jet de vapeur sur la conduite du plafond.
             SteamLeak(m, t, mod.P(-1.6f, 2.86f, -s * 2.2f));
-            Puddle(m, t, mod.P(-1.6f, 0f, -s * 2.0f), new Vector2(1.0f, 0.65f), -30f);
-            Puddle(m, t, mod.P(-6.1f, 0f, 2.6f), new Vector2(0.8f, 0.5f), 25f);
         }
 
         /// <summary>Étage 3 — cœur : machinerie lourde (bobines, collecteurs) et câbles qui convergent vers le réacteur.</summary>
@@ -1190,9 +1386,16 @@ namespace Abysses.EditorTools
         {
             Transform root = Group("Cuve", parent, floorPosition, Quaternion.identity);
             Static(Prim(PrimitiveType.Cylinder, "Socle", root, new Vector3(0f, 0.12f, 0f), Quaternion.identity, new Vector3(0.66f, 0.12f, 0.66f), m.Frame, false));
-            Static(Prim(PrimitiveType.Cylinder, "Liquide", root, new Vector3(0f, 0.9f, 0f), Quaternion.identity, new Vector3(0.44f, 0.62f, 0.44f), m.Liquid, false));
+            Static(Prim(PrimitiveType.Cylinder, "Liquide", root, new Vector3(0f, 0.9f, 0f), Quaternion.identity, new Vector3(0.44f, 0.62f, 0.44f), m.TankLiquid, false));
             Static(Prim(PrimitiveType.Cylinder, "Verre", root, new Vector3(0f, 0.92f, 0f), Quaternion.identity, new Vector3(0.54f, 0.7f, 0.54f), m.Glass, false));
-            Static(Prim(PrimitiveType.Cylinder, "Couvercle", root, new Vector3(0f, 1.66f, 0f), Quaternion.identity, new Vector3(0.62f, 0.06f, 0.62f), m.Frame, false));
+            // Couvercle en acier brossé boulonné (l'ancien disque noir uni se lisait comme un pneu posé sur la cuve).
+            Static(Prim(PrimitiveType.Cylinder, "Couvercle", root, new Vector3(0f, 1.66f, 0f), Quaternion.identity, new Vector3(0.62f, 0.06f, 0.62f), m.PipeGrey, false));
+            Static(Prim(PrimitiveType.Cylinder, "Bride", root, new Vector3(0f, 1.735f, 0f), Quaternion.identity, new Vector3(0.14f, 0.015f, 0.14f), m.Frame, false));
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i + 0.5f) * Mathf.PI / 4f;
+                Static(Prim(PrimitiveType.Cylinder, "Boulon", root, new Vector3(Mathf.Cos(a) * 0.27f, 1.724f, Mathf.Sin(a) * 0.27f), Quaternion.identity, new Vector3(0.02f, 0.006f, 0.02f), m.Brass, false));
+            }
             Static(AbyssesArt.MeshObject("Cerclage_Bas", root, art.Ring, new Vector3(0f, 0.26f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.6f, 0.6f, 0.04f), m.Brass));
             // Montants du cadre autour du verre.
             for (int i = 0; i < 4; i++)
@@ -1238,6 +1441,24 @@ namespace Abysses.EditorTools
             }
         }
 
+        /// <summary>Faille lumineuse au sol, de <paramref name="from"/> à <paramref name="to"/>, interrompue sous le réacteur.</summary>
+        static void Fissure(Mats m, Transform root, Vector3 from, Vector3 to, Vector3 reactor, System.Random random)
+        {
+            float Range(float min, float max) => min + (float)random.NextDouble() * (max - min);
+            Vector3 dir = (to - from).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            float length = Vector3.Distance(from, to), cursor = Range(0f, 0.3f);
+            while (cursor < length)
+            {
+                float piece = Mathf.Min(Range(0.45f, 1.3f), length - cursor);
+                Vector3 mid = from + dir * (cursor + piece / 2f) + side * Range(-0.04f, 0.04f);
+                cursor += piece + Range(0.08f, 0.35f);
+                if (piece < 0.15f || Vector3.Distance(new Vector3(mid.x, 0f, mid.z), new Vector3(reactor.x, 0f, reactor.z)) < 0.75f) continue;
+                Quaternion rotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0f, Range(-4f, 4f), 0f);
+                Static(Prim(PrimitiveType.Cube, "Faille", root, mid + Vector3.up * 0.008f, rotation, new Vector3(Range(0.04f, 0.11f), 0.016f, piece), m.EmitAbyss, false));
+            }
+        }
+
         static void Coil(Mats m, Transform parent, Vector3 floorPosition)
         {
             Transform root = Group("Bobine", parent, floorPosition, Quaternion.identity);
@@ -1246,7 +1467,7 @@ namespace Abysses.EditorTools
             for (int i = 0; i < 5; i++)
                 Static(AbyssesArt.MeshObject("Spire", root, art.Ring, new Vector3(0f, 0.45f + i * 0.22f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.7f, 0.7f, 0.08f), m.Brass));
             Static(Prim(PrimitiveType.Cylinder, "Chapeau", root, new Vector3(0f, 1.62f, 0f), Quaternion.identity, new Vector3(0.52f, 0.03f, 0.52f), m.Frame, false));
-            Static(AbyssesArt.MeshObject("Lueur", root, art.Ring, new Vector3(0f, 1.655f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.34f, 0.34f, 0.02f), m.EmitPurple));
+            Static(AbyssesArt.MeshObject("Lueur", root, art.Ring, new Vector3(0f, 1.655f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.2f, 0.2f, 0.02f), m.EmitStrip));
             Pipe(m.Rubber, root, new Vector3(0f, (1.64f + WallHeight) / 2f, 0f), Vector3.up, WallHeight - 1.64f, 0.05f);
         }
 
@@ -1270,12 +1491,6 @@ namespace Abysses.EditorTools
                 Jar(new Vector3(-0.36f + i * 0.24f, 0.99f, -0.05f), 0.1f + 0.03f * (i % 2), i == 2 ? m.EmitCyan : m.Liquid);
             for (int i = 0; i < 3; i++)
                 Jar(new Vector3(-0.3f + i * 0.3f, 1.565f, 0.11f), 0.08f, i == 1 ? m.EmitCyan : m.Liquid);
-        }
-
-        /// <summary>Flaque d'eau : disque très lisse et sombre, il reflète les luminaires via les reflection probes.</summary>
-        static void Puddle(Mats m, Transform parent, Vector3 floorPosition, Vector2 size, float angle)
-        {
-            Static(Prim(PrimitiveType.Cylinder, "Flaque", parent, floorPosition + Vector3.up * 0.004f, Quaternion.Euler(0f, angle, 0f), new Vector3(size.x, 0.002f, size.y), m.Puddle, false));
         }
 
         /// <summary>Jet de vapeur sous une conduite qui fuit : quelques dizaines de particules douces, aucune lumière.</summary>
@@ -1363,7 +1578,7 @@ namespace Abysses.EditorTools
             // (et un écran LCD de Quest rend mal les scènes très sombres).
             FloorEnvironment(root, new Color(0.03f, 0.1f, 0.13f), 0.045f, new Color(0.11f, 0.19f, 0.23f), fx.AmbienceHabitat);
 
-            Module[] modules = BuildModules(m, root, Shell.Standard, new Color(0.55f, 0.88f, 1f), 6f, m.EmitCyan, 1);
+            Module[] modules = BuildModules(m, root, Shell.Standard, new Color(0.76f, 0.93f, 1f), 6f, DiffuserMaterial("Habitat", new Color(0.8f, 0.96f, 1f)), 1);
             foreach (Module mod in modules)
                 Plankton(root, mod, m.PlanktonHabitat, new Color(0.55f, 0.95f, 1f), new Color(0.85f, 1f, 0.95f));
             // Caustiques retirées (2026-12-17) : dans un habitat pressurisé il n'y en a pas, et ce motif animé à 10 images/s sur tout
@@ -1433,7 +1648,7 @@ namespace Abysses.EditorTools
             Scene scene = NewFloorScene(2, out Transform root);
             FloorEnvironment(root, new Color(0.07f, 0.015f, 0.01f), 0.07f, new Color(0.1f, 0.035f, 0.03f), fx.AmbienceLabo);
 
-            Module[] modules = BuildModules(m, root, Shell.VerticalHatches, new Color(1f, 0.4f, 0.24f), 10f, m.EmitRed, 2);
+            Module[] modules = BuildModules(m, root, Shell.VerticalHatches, new Color(1f, 0.68f, 0.5f), 8f, DiffuserMaterial("Labo", new Color(1f, 0.7f, 0.5f)), 2);
             foreach (Module mod in modules)
             {
                 Plankton(root, mod, m.PlanktonLabo, new Color(1f, 0.55f, 0.3f), new Color(1f, 0.8f, 0.6f));
@@ -1506,7 +1721,7 @@ namespace Abysses.EditorTools
             Scene scene = NewFloorScene(CoreFloor, out Transform root);
             FloorEnvironment(root, new Color(0.005f, 0.015f, 0.03f), 0.06f, new Color(0.03f, 0.055f, 0.09f), fx.AmbienceCoeur);
 
-            Module[] modules = BuildModules(m, root, Shell.OpenHall, new Color(0.25f, 0.85f, 1f), 6f, m.EmitCyan, 3);
+            Module[] modules = BuildModules(m, root, Shell.OpenHall, new Color(0.6f, 0.86f, 1f), 6f, DiffuserMaterial("Coeur", new Color(0.66f, 0.9f, 1f)), 3);
             Vector3 center = new Vector3(PlayArea.ArenaWidth / 2f, 0f, PlayArea.ArenaDepth / 2f);
             // Bioluminescence : plancton cyan / magenta.
             foreach (Module mod in modules)
@@ -1520,8 +1735,10 @@ namespace Abysses.EditorTools
             Box("Plafond_Allee_Z", root, new Vector3(center.x, WallHeight + 0.05f, center.z), Quaternion.identity, new Vector3(PlayArea.ArenaWidth, 0.1f, 0.9f), m.Ceiling, 1f);
 
             // Fissures lumineuses dans les allées entre les modules (bioluminescence).
-            Static(Prim(PrimitiveType.Cube, "Rift_X", root, new Vector3(center.x, 0.01f, center.z), Quaternion.identity, new Vector3(PlayArea.ArenaWidth, 0.02f, 0.12f), m.EmitPurple, false));
-            Static(Prim(PrimitiveType.Cube, "Rift_Z", root, new Vector3(center.x, 0.01f, center.z), Quaternion.identity, new Vector3(0.18f, 0.02f, PlayArea.ArenaDepth), m.EmitPurple, false));
+            // Segments irréguliers (longueur, largeur, écart, léger biais) : une faille naturelle, pas un tube néon continu.
+            var riftRandom = new System.Random(4242);
+            Fissure(m, root, new Vector3(0f, 0f, center.z), new Vector3(PlayArea.ArenaWidth, 0f, center.z), center, riftRandom);
+            Fissure(m, root, new Vector3(center.x, 0f, 0f), new Vector3(center.x, 0f, PlayArea.ArenaDepth), center, riftRandom);
 
             // Le réacteur, au point de jonction des 4 modules : chacun en voit et en touche un quart.
             Transform reactor = new GameObject("ReactorVisual").transform;
@@ -1667,6 +1884,7 @@ namespace Abysses.EditorTools
             SetArray(fso.FindProperty("bubbles"), bubbles.ToArray());
             fso.FindProperty("finaleSound").objectReferenceValue = finaleSound;
             fso.FindProperty("sunShaft").objectReferenceValue = shaftRenderer;
+            fso.FindProperty("sunShaftColor").colorValue = new Color(0.75f, 0.92f, 1f, 0.4f);
             SerializedProperty steps = fso.FindProperty("steps");
             steps.arraySize = AbyssesContent.FinaleSteps.Length;
             for (int i = 0; i < steps.arraySize; i++) steps.GetArrayElementAtIndex(i).floatValue = AbyssesContent.FinaleSteps[i];
@@ -2337,8 +2555,9 @@ namespace Abysses.EditorTools
 
         /// <summary>
         /// Menu VR : en-tête, carte d'état (voyant + message), puis les choix.
-        /// Hors ligne : deux grandes cartes « réseau local » (le cas normal chez EVA : un casque héberge, les autres
-        /// rejoignent), puis « en ligne » et « solo » en options secondaires. En partie : lancer la plongée en avant.
+        /// Hors ligne : un seul grand bouton « Jouer ensemble », le même pour toute l'équipe (rejoint la partie du Wi-Fi ou la
+        /// crée), puis trois options secondaires. En partie : code de la partie et lancement de la plongée en avant.
+        /// Le panneau épouse son contenu : pas de vide ni de boutons étirés selon l'état.
         /// </summary>
         static void BuildMenu(Transform rig, Camera camera)
         {
@@ -2353,14 +2572,25 @@ namespace Abysses.EditorTools
             ((RectTransform)canvasGo.transform).sizeDelta = new Vector2(860f, 1240f);
 
             RectTransform panel = UIRect("Panel", canvasGo.transform);
-            Stretch(panel);
+            panel.anchorMin = new Vector2(0f, 0.5f);
+            panel.anchorMax = new Vector2(1f, 0.5f);
+            panel.sizeDelta = Vector2.zero;
+            panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             Image background = panel.gameObject.AddComponent<Image>();
             background.sprite = RoundedSprite();
             background.type = Image.Type.Sliced;
-            background.color = new Color(0.015f, 0.05f, 0.075f, 0.94f);
+            background.color = new Color(0.012f, 0.045f, 0.07f, 0.97f);
+            RectTransform outline = UIRect("Outline", panel);
+            Stretch(outline);
+            outline.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image outlineImage = outline.gameObject.AddComponent<Image>();
+            outlineImage.sprite = OutlineSprite();
+            outlineImage.type = Image.Type.Sliced;
+            outlineImage.color = new Color(MenuAccent.r, MenuAccent.g, MenuAccent.b, 0.45f);
+            outlineImage.raycastTarget = false;
             var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(52, 52, 36, 36);
-            layout.spacing = 14f;
+            layout.padding = new RectOffset(48, 48, 34, 30);
+            layout.spacing = 18f;
             layout.childControlHeight = true;
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
@@ -2369,13 +2599,13 @@ namespace Abysses.EditorTools
             // En-tête
             UIText(panel, "Title", "<cspace=0.18em>ABYSSES</cspace>", 92f, FontStyles.Bold, 100f, MenuAccent);
             UIText(panel, "Subtitle", "Station HADAL-4  ·  -4 000 m", 30f, FontStyles.Italic, 36f, new Color(0.65f, 0.8f, 0.86f));
-            Divider(panel);
 
             // Carte d'état : voyant + message de connexion, nombre de plongeurs, consigne.
             RectTransform card = UIRect("StatusCard", panel);
             Image cardImage = card.gameObject.AddComponent<Image>();
             cardImage.sprite = RoundedSprite();
             cardImage.type = Image.Type.Sliced;
+            cardImage.pixelsPerUnitMultiplier = 1.6f;
             cardImage.color = new Color(0.04f, 0.12f, 0.16f, 1f);
             var cardLayout = card.gameObject.AddComponent<VerticalLayoutGroup>();
             cardLayout.padding = new RectOffset(28, 28, 18, 18);
@@ -2397,35 +2627,40 @@ namespace Abysses.EditorTools
             dotImage.color = new Color(0.55f, 0.6f, 0.65f);
             var dotSize = dot.gameObject.AddComponent<LayoutElement>();
             dotSize.preferredWidth = dotSize.preferredHeight = 30f;
-            TextMeshProUGUI status = UIText(statusRow, "Status", "Hors ligne", 34f, FontStyles.Bold, 60f, Color.white);
+            TextMeshProUGUI status = UIText(statusRow, "Status", "Prêt à plonger", 36f, FontStyles.Bold, -1f, Color.white);
             status.GetComponent<LayoutElement>().flexibleWidth = 1f;
             status.alignment = TextAlignmentOptions.Left;
-            TextMeshProUGUI players = UIText(card, "Players", "", 28f, FontStyles.Normal, 36f, new Color(0.7f, 0.9f, 1f));
-            TextMeshProUGUI hint = UIText(card, "Hint", "", 27f, FontStyles.Italic, 66f, new Color(1f, 0.85f, 0.5f));
+            // Hauteurs libres : une ligne vide ne prend pas de place, une consigne longue n'est jamais coupée.
+            TextMeshProUGUI players = UIText(card, "Players", "", 29f, FontStyles.Normal, -1f, new Color(0.7f, 0.9f, 1f));
+            players.alignment = TextAlignmentOptions.Left;
+            TextMeshProUGUI hint = UIText(card, "Hint", "De 2 à 4 plongeurs, un casque chacun.", 29f, FontStyles.Normal, -1f, new Color(1f, 0.85f, 0.5f));
+            hint.alignment = TextAlignmentOptions.Left;
 
             TextMeshProUGUI leaderboard = UIText(panel, "Leaderboard", "", 26f, FontStyles.Normal, 190f, new Color(0.75f, 0.95f, 1f));
 
             // Hors ligne
             RectTransform offline = Group(panel, "Offline");
-            Localize(UIText(offline, "Section_Local", "JOUER ENSEMBLE  ·  MÊME WI-FI", 26f, FontStyles.Bold, 34f, MenuAccent), "JOUER ENSEMBLE  ·  MÊME WI-FI", "PLAY TOGETHER  ·  SAME WI-FI");
-            Button hostLan = UICard(offline, "Héberger la partie", "Ce casque crée la partie. Les autres la rejoignent.",
-                "Host the game", "This headset creates the game. The others join it.", MenuPrimary);
-            Button joinLan = UICard(offline, "Rejoindre la partie", "Trouve tout seul le casque hôte sur le même Wi-Fi.",
-                "Join the game", "Finds the host headset on the same Wi-Fi by itself.", MenuSecondary);
-            Localize(UIText(offline, "Section_Other", "AUTRES MODES", 24f, FontStyles.Bold, 34f, new Color(0.55f, 0.7f, 0.78f)), "AUTRES MODES", "OTHER MODES");
+            Button play = UICard(offline, "Jouer ensemble", "Même bouton pour toute l'équipe, sur le même Wi-Fi.",
+                "Play together", "Same button for the whole team, on the same Wi-Fi.", MenuPrimary, 184f, true);
+            var playLabel = play.GetComponentInChildren<TextMeshProUGUI>();
+            // Texte piloté par le menu (« Rejoindre l'équipe » dès qu'une partie est vue sur le Wi-Fi).
+            Object.DestroyImmediate(playLabel.GetComponent<LocalizedText>());
+            playLabel.text = "<size=54><b>Jouer ensemble</b></size>\n<size=28><color=#D5F3E4>Même bouton pour toute l'équipe, sur le même Wi-Fi.</color></size>";
             RectTransform row = UIRect("Row", offline);
             var rowGroup = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             rowGroup.spacing = 14f;
             rowGroup.childControlWidth = true;
             rowGroup.childControlHeight = true;
             rowGroup.childForceExpandWidth = true;
-            Button joinOnline = UIButton(row, "En ligne (Internet)", "Online (Internet)", MenuSecondary);
-            Button joinIp = UIButton(row, "Rejoindre par IP", "Join by IP", MenuSecondary);
+            rowGroup.childForceExpandHeight = false;
+            Button joinIp = UIButton(row, "Entrer un code", "Enter a code", MenuSecondary, 88f, 30f);
+            Button hostLan = UIButton(row, "Partie à part", "Separate game", MenuSecondary, 88f, 30f);
+            Button joinOnline = UIButton(row, "Par Internet", "Over Internet", MenuSecondary, 88f, 30f);
 
-            // Rejoindre par IP : le début de l'adresse est pré-rempli (même réseau que l'hôte), on tape la fin.
+            // Rejoindre par code : la fin de l'adresse de l'hôte, le début est le même que le nôtre.
             RectTransform ipPad = Group(panel, "IpPad");
-            Localize(UIText(ipPad, "Section_Ip", "ADRESSE DU CASQUE HÔTE", 26f, FontStyles.Bold, 34f, MenuAccent), "ADRESSE DU CASQUE HÔTE", "HOST HEADSET ADDRESS");
-            TextMeshProUGUI ipText = UIText(ipPad, "IpText", "192.168.1._", 54f, FontStyles.Bold, 76f, Color.white);
+            Localize(UIText(ipPad, "Section_Ip", "CODE DE LA PARTIE", 28f, FontStyles.Bold, 34f, MenuAccent), "CODE DE LA PARTIE", "GAME CODE");
+            TextMeshProUGUI ipText = UIText(ipPad, "IpText", "57", 76f, FontStyles.Bold, 92f, Color.white);
             var ipKeys = new Button[12];
             string[] keyLabels = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "·", "0", "⌫" };
             for (int r = 0; r < 4; r++)
@@ -2436,11 +2671,12 @@ namespace Abysses.EditorTools
                 keyLayout.childControlWidth = true;
                 keyLayout.childControlHeight = true;
                 keyLayout.childForceExpandWidth = true;
+                keyLayout.childForceExpandHeight = false;
                 for (int c = 0; c < 3; c++)
                 {
                     int k = r * 3 + c;
                     ipKeys[k] = UIButton(keyRow, keyLabels[k] == "⌫" ? "Effacer" : keyLabels[k], keyLabels[k] == "⌫" ? "Delete" : null,
-                        MenuSecondary, 74f, keyLabels[k] == "⌫" ? 30f : 44f);
+                        MenuSecondary, 84f, keyLabels[k] == "⌫" ? 32f : 46f);
                 }
             }
             RectTransform ipActions = UIRect("IpActions", ipPad);
@@ -2449,25 +2685,55 @@ namespace Abysses.EditorTools
             actionLayout.childControlWidth = true;
             actionLayout.childControlHeight = true;
             actionLayout.childForceExpandWidth = true;
-            Button ipCancel = UIButton(ipActions, "Retour", "Back", MenuDanger);
+            actionLayout.childForceExpandHeight = false;
+            Button ipCancel = UIButton(ipActions, "Retour", "Back", MenuSecondary);
             Button ipConfirm = UIButton(ipActions, "Rejoindre", "Join", MenuPrimary);
             ipPad.gameObject.SetActive(false);
 
             // En partie
             RectTransform online = Group(panel, "Online");
+            RectTransform code = UIRect("Code", online);
+            Image codeImage = code.gameObject.AddComponent<Image>();
+            codeImage.sprite = RoundedSprite();
+            codeImage.type = Image.Type.Sliced;
+            codeImage.pixelsPerUnitMultiplier = 1.6f;
+            codeImage.color = new Color(0.04f, 0.12f, 0.16f, 1f);
+            var codeLayout = code.gameObject.AddComponent<HorizontalLayoutGroup>();
+            codeLayout.padding = new RectOffset(28, 28, 10, 10);
+            codeLayout.childAlignment = TextAnchor.MiddleLeft;
+            codeLayout.childControlWidth = codeLayout.childControlHeight = true;
+            codeLayout.childForceExpandWidth = codeLayout.childForceExpandHeight = false;
+            TextMeshProUGUI codeLabel = UIText(code, "Label", "Code de la partie", 30f, FontStyles.Normal, -1f, new Color(0.7f, 0.9f, 1f));
+            codeLabel.alignment = TextAlignmentOptions.Left;
+            codeLabel.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            Localize(codeLabel, "Code de la partie\n<size=24><color=#8FB4C0>si un casque ne la trouve pas tout seul</color></size>",
+                "Game code\n<size=24><color=#8FB4C0>if a headset cannot find it by itself</color></size>");
+            TextMeshProUGUI codeText = UIText(code, "Value", "57", 76f, FontStyles.Bold, 84f, Color.white);
+            codeText.alignment = TextAlignmentOptions.Right;
+            codeText.textWrappingMode = TextWrappingModes.NoWrap;
             Button start = UIButton(online, "Lancer la plongée", null, MenuPrimary, 100f, 42f);
             Button easy = UIButton(online, "Mode facile : non", null, MenuSecondary);
             Button recenter = UIButton(online, "Recalibrer ma position", "Recalibrate my position", MenuSecondary);
             Button leave = UIButton(online, "Quitter la partie", "Leave the game", MenuDanger);
 
-            Divider(panel);
-            Button language = UIButton(panel, "English", null, new Color(0.05f, 0.14f, 0.18f), 62f, 28f);
+            // Pied : langue, et version du jeu (deux casques qui ne se trouvent pas : on compare d'un coup d'œil).
+            RectTransform footer = UIRect("Footer", panel);
+            var footerLayout = footer.gameObject.AddComponent<HorizontalLayoutGroup>();
+            footerLayout.childAlignment = TextAnchor.MiddleCenter;
+            footerLayout.childControlWidth = footerLayout.childControlHeight = true;
+            footerLayout.childForceExpandWidth = footerLayout.childForceExpandHeight = false;
+            TextMeshProUGUI version = UIText(footer, "Version", "Version", 24f, FontStyles.Normal, 60f, new Color(0.5f, 0.64f, 0.7f));
+            version.alignment = TextAlignmentOptions.Left;
+            version.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            Button language = UIButton(footer, "English", null, new Color(0.05f, 0.14f, 0.18f), 60f, 28f);
+            language.GetComponent<LayoutElement>().preferredWidth = 220f;
 
             var menu = canvasGo.AddComponent<MainMenu>();
             SetFields(menu,
                 ("panel", panel.gameObject), ("statusText", status), ("playersText", players), ("statusDot", dotImage),
                 ("offlineGroup", offline.gameObject), ("joinOnlineButton", joinOnline), ("hostLanButton", hostLan),
-                ("joinLanButton", joinLan), ("joinIpButton", joinIp), ("onlineGroup", online.gameObject),
+                ("playButton", play), ("playLabel", playLabel), ("joinIpButton", joinIp), ("onlineGroup", online.gameObject),
+                ("codeGroup", code.gameObject), ("codeText", codeText), ("versionText", version),
                 ("ipGroup", ipPad.gameObject), ("ipText", ipText), ("ipConfirmButton", ipConfirm), ("ipCancelButton", ipCancel),
                 ("startButton", start), ("recenterButton", recenter), ("leaveButton", leave), ("hintText", hint),
                 ("languageButton", language), ("easyButton", easy), ("leaderboardText", leaderboard));
@@ -2479,32 +2745,44 @@ namespace Abysses.EditorTools
         static void Localize(Component text, string french, string english) =>
             SetFields(text.gameObject.AddComponent<LocalizedText>(), ("french", french), ("english", english));
 
-        static Sprite RoundedSprite() => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        static Sprite roundedSprite, outlineSprite, playSprite;
 
-        static void Divider(Transform parent)
-        {
-            RectTransform line = UIRect("Divider", parent);
-            line.gameObject.AddComponent<Image>().color = new Color(MenuAccent.r, MenuAccent.g, MenuAccent.b, 0.35f);
-            line.gameObject.AddComponent<LayoutElement>().preferredHeight = 3f;
-        }
+        static Sprite RoundedSprite() =>
+            roundedSprite != null ? roundedSprite : roundedSprite = AbyssesContent.UiSprite("UI_Arrondi", 96, 36, (x, y) => AbyssesContent.RoundedBox(x, y, 96f, 32f));
+
+        static Sprite OutlineSprite() =>
+            outlineSprite != null ? outlineSprite : outlineSprite = AbyssesContent.UiSprite("UI_Contour", 96, 36, (x, y) => Mathf.Abs(AbyssesContent.RoundedBox(x, y, 96f, 32f) + 1.5f) - 1.2f);
+
+        /// <summary>Triangle « lecture » aux coins arrondis.</summary>
+        static Sprite PlaySprite() =>
+            playSprite != null ? playSprite : playSprite = AbyssesContent.UiSprite("UI_Jouer", 96, 0, (x, y) =>
+            {
+                float px = x - 40f, py = Mathf.Abs(y - 48f);
+                return Mathf.Max(-px - 18f, px * 0.5f + py * 0.866f - 17f) - 8f;
+            });
 
         /// <summary>Grande carte de choix : titre + une phrase d'explication, liseré d'accent à gauche.</summary>
-        static Button UICard(Transform parent, string title, string description, string titleEn, string descriptionEn, Color color)
+        static Button UICard(Transform parent, string title, string description, string titleEn, string descriptionEn, Color color, float height, bool playIcon)
         {
             string fr = "<size=40><b>" + title + "</b></size>\n<size=26><color=#B8D8E0>" + description + "</color></size>";
             string en = "<size=40><b>" + titleEn + "</b></size>\n<size=26><color=#B8D8E0>" + descriptionEn + "</color></size>";
-            Button button = UIButton(parent, fr, en, color, 132f, 40f);
+            Button button = UIButton(parent, fr, en, color, height, 40f);
+            button.name = "Button - " + title;
             TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
             label.alignment = TextAlignmentOptions.Left;
             RectTransform labelRect = label.rectTransform;
-            labelRect.offsetMin = new Vector2(44f, 8f);
-            labelRect.offsetMax = new Vector2(-20f, -8f);
-            RectTransform accent = UIRect("Accent", button.transform);
-            accent.anchorMin = new Vector2(0f, 0.12f);
-            accent.anchorMax = new Vector2(0f, 0.88f);
-            accent.sizeDelta = new Vector2(8f, 0f);
-            accent.anchoredPosition = new Vector2(20f, 0f);
-            accent.gameObject.AddComponent<Image>().color = MenuAccent;
+            labelRect.offsetMin = new Vector2(playIcon ? 150f : 32f, 8f);
+            labelRect.offsetMax = new Vector2(-24f, -8f);
+            if (playIcon)
+            {
+                RectTransform icon = UIRect("Icon", button.transform);
+                icon.anchorMin = icon.anchorMax = new Vector2(0f, 0.5f);
+                icon.sizeDelta = new Vector2(96f, 96f);
+                icon.anchoredPosition = new Vector2(84f, 0f);
+                Image iconImage = icon.gameObject.AddComponent<Image>();
+                iconImage.sprite = PlaySprite();
+                iconImage.raycastTarget = false;
+            }
             return button;
         }
 
@@ -2546,7 +2824,9 @@ namespace Abysses.EditorTools
             label.color = color;
             label.alignment = TextAlignmentOptions.Center;
             label.textWrappingMode = TextWrappingModes.Normal;
+            // Hauteur négative : celle du texte.
             rect.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+            label.raycastTarget = false;
             return label;
         }
 
@@ -2557,6 +2837,7 @@ namespace Abysses.EditorTools
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = RoundedSprite();
             image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1.6f;
             image.color = Color.white;
             var button = rect.gameObject.AddComponent<Button>();
             ColorBlock colors = button.colors;
@@ -2863,6 +3144,12 @@ namespace Abysses.EditorTools
             {
                 Mesh beveled = AbyssesArt.BeveledCube(scale);
                 if (beveled != null) go.GetComponent<MeshFilter>().sharedMesh = beveled;
+            }
+            // Cylindres et sphères : finesse selon la taille réelle (plus de cuve facettée, plus de boulon à 768 triangles).
+            else if (type == PrimitiveType.Cylinder || type == PrimitiveType.Sphere)
+            {
+                Mesh round = type == PrimitiveType.Cylinder ? AbyssesArt.SmoothCylinder(scale) : AbyssesArt.SmoothSphere(scale);
+                if (round != null) go.GetComponent<MeshFilter>().sharedMesh = round;
             }
             return go;
         }

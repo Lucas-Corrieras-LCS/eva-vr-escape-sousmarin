@@ -54,7 +54,7 @@ namespace Abysses.Interaction
             Misses.OnValueChanged += OnMiss;
             objective.StateChanged += OnSolved;
             GameStateManager.PhaseChanged += OnPhaseChanged;
-            GameStateManager.ModulesChanged += Refresh;
+            GameStateManager.ModulesChanged += OnModulesChanged;
             Loc.Changed += Refresh;
             Refresh();
         }
@@ -65,7 +65,7 @@ namespace Abysses.Interaction
             Misses.OnValueChanged -= OnMiss;
             objective.StateChanged -= OnSolved;
             GameStateManager.PhaseChanged -= OnPhaseChanged;
-            GameStateManager.ModulesChanged -= Refresh;
+            GameStateManager.ModulesChanged -= OnModulesChanged;
             Loc.Changed -= Refresh;
         }
 
@@ -75,6 +75,19 @@ namespace Abysses.Interaction
         {
             // Les sonars présents ne sont connus qu'au début de l'étage : la créature est tirée à ce moment-là.
             if (IsServer && phase == GamePhase.Playing && Target.Value < 0) Hide();
+            Refresh();
+        }
+
+        /// <summary>
+        /// Un plongeur est parti en plein étage (après le délai de grâce) : sans la distance de son sonar, plusieurs cases
+        /// peuvent correspondre. La créature se déplace vers une case de nouveau unique pour les sonars restants.
+        /// </summary>
+        void OnModulesChanged()
+        {
+            GameStateManager state = GameStateManager.Instance;
+            if (IsServer && state != null && state.Phase.Value == GamePhase.Playing && Target.Value >= 0
+                && !objective.Solved.Value && !Unique(Target.Value, ActiveMask))
+                Hide();
             Refresh();
         }
 

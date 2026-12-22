@@ -69,6 +69,9 @@ namespace Abysses.EditorTools
         [MenuItem("Abysses/Tests/Connexion en ligne à 2 (client Mac compilé)", priority = 84)]
         public static void RunOnline() => Launch("online");
 
+        [MenuItem("Abysses/Tests/Rejoindre en local : bouton unique, code, deux hôtes (client Mac compilé)", priority = 81)]
+        public static void RunLocal() => Launch("local");
+
         [MenuItem("Abysses/Tests/Compiler le client de test Mac", priority = 82)]
         public static void BuildClient()
         {
@@ -122,7 +125,7 @@ namespace Abysses.EditorTools
             savedLeaderboard = PlayerPrefs.GetString(LeaderboardKey, "");
             Application.logMessageReceived += OnLog;
             HintSystem.MessageReceived += OnHint;
-            routine = mode == "multi" ? Multi() : mode == "online" ? Online() : Solo();
+            routine = mode == "multi" ? Multi() : mode == "online" ? Online() : mode == "local" ? Local() : Solo();
             EditorApplication.update += Tick;
         }
 
@@ -227,7 +230,7 @@ namespace Abysses.EditorTools
             }
 
             var report = new StringBuilder();
-            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : mode == "online" ? "connexion en ligne à 2" : "solo"));
+            report.AppendLine("# Partie de test automatique — " + (mode == "multi" ? "2 plongeurs + pupitre" : mode == "online" ? "connexion en ligne à 2" : mode == "local" ? "rejoindre en local" : "solo"));
             report.AppendLine();
             report.AppendLine($"> {DateTime.Now:yyyy-MM-dd HH:mm} · Unity {Application.unityVersion} · *Abysses → Tests*. ");
             report.AppendLine("> Énigmes coopératives résolues par le maître du jeu ; énigmes de module (disjoncteurs, morse, sonar) résolues par de vrais appuis. On vérifie l'enchaînement et les systèmes, pas les gestes au casque.");
@@ -294,6 +297,50 @@ namespace Abysses.EditorTools
             if (watch == null) return "";
             typeof(DiveWatch).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(watch, null);
             return Field<TMP_Text>(watch, "face").text;
+        }
+
+        // ------------------------------------------------------------------ Départ d'un plongeur en plein étage
+
+        /// <summary>
+        /// Départ définitif du plongeur CYAN en plein étage (casque éteint), tel que l'hôte le compense après le délai de grâce
+        /// (<c>GameStateManager.CompensateMissingPlayers</c>) : son module sort des modules actifs, ses énigmes sont résolues.
+        /// Son casque reste en réalité connecté pour la suite du test : l'étage suivant repart avec les modules occupés.
+        /// </summary>
+        static void SimulateCyanDeparture()
+        {
+            State.ActiveMask.Value &= ~(1 << 1);
+            PuzzleObjective.ServerAutoSolveInactive(State.Floor.Value, State.ActiveMask.Value);
+        }
+
+        /// <summary>Étage 1 : le rythme qu'ORANGE devait frapper s'affichait chez CYAN — le mur ne doit pas rester bloquant.</summary>
+        static void KnockAfterDeparture()
+        {
+            KnockCode knock = Object.FindObjectsByType<KnockCode>(FindObjectsSortMode.None)
+                .FirstOrDefault(k => Field<KnockWall>(k, "wall").QuadrantOf(0) == 0 || Field<KnockWall>(k, "wall").QuadrantOf(1) == 0);
+            Check(knock != null && !knock.ObjectiveOf(0).Solved.Value && !knock.ObjectiveOf(1).Solved.Value, "Mur à frapper ORANGE-CYAN encore à faire avant le départ");
+            SimulateCyanDeparture();
+            Check(knock != null && knock.ObjectiveOf(0).Solved.Value && knock.ObjectiveOf(1).Solved.Value, "Départ définitif de CYAN en plein étage 1 : le mur à frapper est résolu des deux côtés");
+        }
+
+        /// <summary>Étage 2 : l'anneau des vannes se referme sans CYAN (sa jauge ne serait plus jamais pilotée).</summary>
+        static void ValvesAfterDeparture()
+        {
+            PressureNetwork network = Object.FindFirstObjectByType<PressureNetwork>();
+            MethodInfo routeOf = typeof(PressureNetwork).GetMethod("RouteOf", BindingFlags.Instance | BindingFlags.NonPublic);
+            int Route(int quadrant) => (int)routeOf.Invoke(network, new object[] { quadrant });
+            Check(network != null && Route(0) == 1, "Vannes croisées : la vanne ORANGE pilote la jauge CYAN");
+            SimulateCyanDeparture();
+            Check(network != null && Route(0) == 0, "Départ définitif de CYAN en plein étage 2 : la vanne ORANGE pilote désormais sa propre jauge");
+        }
+
+        /// <summary>Étage 4 : la séquence du réacteur ne doit plus contenir la couleur de CYAN.</summary>
+        static void ReactorAfterDeparture()
+        {
+            ReactorSequence reactor = Object.FindFirstObjectByType<ReactorSequence>();
+            List<int> sequence = reactor != null ? Field<List<int>>(reactor, "sequence") : null;
+            Check(sequence != null && sequence.Contains(1), "Réacteur : la séquence contient la couleur CYAN");
+            SimulateCyanDeparture();
+            Check(sequence != null && sequence.Count > 0 && sequence.All(q => q == 0), "Départ définitif de CYAN en plein étage 4 : nouvelle séquence du réacteur, ORANGE seul");
         }
 
         static IEnumerator SkipFloorAndDescend(int floor)
@@ -810,7 +857,8 @@ namespace Abysses.EditorTools
             Debug.Log($"[Abysses] Test : retour en cabine, origine {rig.position}, tête {LocalRig.Instance.Head.position}, prêts {State.ReadyMask.Value}");
         }
 
-        static IEnumerator FloorsTwoAndThree()
+        /// <param name="twoDivers">Partie à 2 : on y simule aussi le départ définitif du 2e plongeur en plein étage.</param>
+        static IEnumerator FloorsTwoAndThree(bool twoDivers = false)
         {
             yield return Until(() => Phase(GamePhase.Playing, 2), 45f, "Retour en cabine → descente automatique vers l'étage 2");
             Check(WatchText().Contains("-1500"), "Montre : -1 500 m");
@@ -820,6 +868,7 @@ namespace Abysses.EditorTools
             yield return MorseLock();
             yield return Antidote();
             yield return Relay(2);
+            if (twoDivers) ValvesAfterDeparture();
             yield return SkipFloorAndDescend(2);
             yield return Until(() => Phase(GamePhase.Playing, 3), 45f, "Descente vers l'étage 3 (ballasts)");
             Check(WatchText().Contains("-2800"), "Montre : -2 800 m");
@@ -834,6 +883,7 @@ namespace Abysses.EditorTools
             Check(WatchText().Contains("-4000"), "Montre : -4 000 m");
             yield return Triangulation();
             yield return Switchboard();
+            if (twoDivers) ReactorAfterDeparture();
             State.GmSkipFloorRpc();
             yield return Until(() => State.Phase.Value == GamePhase.Finished, 6f, "Séquence du réacteur + remontée → fin de partie");
             Check(State.EndTime.Value > State.StartTime.Value, "Chrono de fin cohérent");
@@ -912,6 +962,20 @@ namespace Abysses.EditorTools
             return process;
         }
 
+        /// <summary>Tri par module en vraie partie : il cache bien les autres modules, sans jamais cacher un plongeur, et ne coûte presque rien.</summary>
+        static void CheckVisibility()
+        {
+            ModuleVisibility visibility = Object.FindFirstObjectByType<ModuleVisibility>();
+            Check(visibility != null && visibility.HiddenCount > visibility.Count / 3, $"Tri par module actif : {(visibility != null ? visibility.HiddenCount : 0)} objets écartés sur {(visibility != null ? visibility.Count : 0)}");
+            if (visibility == null) return;
+            Check(NetworkPlayer.All.All(p => p.GetComponentsInChildren<Renderer>(true).All(r => !r.forceRenderingOff)), "Aucun plongeur caché par le tri");
+            var step = (Action)Delegate.CreateDelegate(typeof(Action), visibility, typeof(ModuleVisibility).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic));
+            var watch = Stopwatch.StartNew();
+            for (int i = 0; i < 400; i++) step();
+            double cost = watch.Elapsed.TotalMilliseconds / 400;
+            Check(cost < 0.5, $"Coût du tri : {cost:0.000} ms par image (éditeur Mac)");
+        }
+
         static NetworkPlayer PlayerIn(int quadrant) => NetworkPlayer.All.FirstOrDefault(p => p.Quadrant.Value == quadrant);
 
         /// <summary>
@@ -939,6 +1003,62 @@ namespace Abysses.EditorTools
             Check(NetworkPlayer.All.Count == 2, "Les 2 plongeurs sont à l'étage 1");
         }
 
+        /// <summary>
+        /// Rejoindre en local, comme deux casques sur le même Wi-Fi : bouton « Jouer ensemble » des deux côtés, puis code
+        /// court, puis deux casques qui créent la partie au même instant (ils doivent finir dans la même).
+        /// </summary>
+        static IEnumerator Local()
+        {
+            yield return Wait(2f);
+            DisableGamepad();
+            ConnectionManager connection = ConnectionManager.Instance;
+
+            // 1. Un seul bouton : le premier crée la partie, le second la rejoint.
+            float start = Time.realtimeSinceStartup;
+            connection.PlayLan();
+            yield return Until(() => connection.State == ConnectionState.Online && NetworkManager.Singleton.IsHost, 12f, "« Jouer ensemble » sans personne autour : la partie est créée toute seule");
+            Check(Time.realtimeSinceStartup - start < 8f, $"Attente avant la création : {Time.realtimeSinceStartup - start:0.0} s (moins de 8 s)");
+            Process client = StartClient("client_local_bouton", "-abysses-play -abysses-player");
+            Check(client != null, "Client Mac lancé, même bouton « Jouer ensemble »");
+            yield return Until(() => NetworkPlayer.All.Count == 2, 60f, "Le 2e plongeur trouve la partie et la rejoint, sans rien choisir");
+            yield return Until(() => (State.ReadyMask.Value & 3) == 3, 20f, "Les 2 plongeurs détectés dans leur cabine");
+            Stop(client);
+            yield return Until(() => NetworkPlayer.All.Count == 1, 10f, "Place du 2e plongeur libérée");
+
+            // 2. Le code court affiché chez l'hôte mène à la vraie adresse du réseau.
+            string address = LanDiscovery.ExpandCode(connection.JoinCode);
+            Check(!string.IsNullOrEmpty(address), $"Code de la partie affiché chez l'hôte ({connection.JoinCode})");
+            client = StartClient("client_local_code", "-abysses-join " + address + " -abysses-player");
+            yield return Until(() => NetworkPlayer.All.Count == 2, 60f, "Le 2e plongeur rejoint avec le code");
+            Stop(client);
+            yield return Until(() => NetworkPlayer.All.Count == 1, 10f, "Place du 2e plongeur libérée");
+            connection.Leave();
+            yield return Until(() => connection.State == ConnectionState.Offline && !NetworkManager.Singleton.IsListening, 10f, "Partie quittée, retour au menu");
+            yield return Wait(2f);
+
+            // 3. Les deux créent en même temps : l'un des deux hôtes seuls doit céder et rejoindre l'autre.
+            client = StartClient("client_local_deux_hotes", "-abysses-host-auto 7778 -abysses-player");
+            connection.HostLanAutomatically();
+            yield return Until(() => connection.State == ConnectionState.Online, 15f, "L'éditeur a créé sa propre partie");
+            yield return Until(() => NetworkPlayer.All.Count == 2 && connection.State == ConnectionState.Online, 75f, "Deux parties créées en même temps : les deux plongeurs se retrouvent dans la même");
+            yield return Wait(8f);
+            Check(NetworkPlayer.All.Count == 2 && connection.State == ConnectionState.Online, $"Toujours ensemble 8 s plus tard (l'éditeur est {(NetworkManager.Singleton.IsHost ? "resté hôte" : "passé client")})");
+            State.RequestStartRpc();
+            yield return Until(() => Phase(GamePhase.Playing, 1), 40f, "Plongée → étage 1 après le regroupement");
+        }
+
+        /// <summary>
+        /// Arrête un client et libère sa place tout de suite. (Un casque coupé net garde la sienne jusqu'au délai de
+        /// déconnexion du transport, environ 30 s : voulu, le temps d'un retour après une coupure Wi-Fi.)
+        /// </summary>
+        static void Stop(Process process)
+        {
+            try { if (process != null && !process.HasExited) process.Kill(); } catch { /* déjà terminé */ }
+            NetworkManager network = NetworkManager.Singleton;
+            if (network == null || !network.IsServer) return;
+            foreach (ulong id in network.ConnectedClientsIds.Where(id => id != network.LocalClientId).ToList()) network.DisconnectClient(id);
+        }
+
         static IEnumerator Multi()
         {
             yield return Wait(2f);
@@ -960,6 +1080,8 @@ namespace Abysses.EditorTools
             State.RequestStartRpc();
             yield return Until(() => Phase(GamePhase.Playing, 1), 40f, "Plongée à 2 → étage 1");
             Check(State.ActiveMask.Value == 3, "Modules ORANGE et CYAN actifs");
+            yield return Wait(1f);
+            CheckVisibility();
 
             int before = messages;
             yield return Until(() => messages > before, 25f, "Indice demandé par le pupitre, reçu par le plongeur ORANGE");
@@ -972,9 +1094,10 @@ namespace Abysses.EditorTools
             yield return Wait(22f);
             PuzzleObjective cyanKeypad = PuzzleObjective.Registered.FirstOrDefault(o => o.Floor == 1 && o.Quadrant == 1);
             Check(cyanKeypad != null && !cyanKeypad.Solved.Value, "Après le délai de grâce, les énigmes du module CYAN restent à faire");
+            KnockAfterDeparture();
 
             yield return SkipFloorAndDescend(1);
-            yield return FloorsTwoAndThree();
+            yield return FloorsTwoAndThree(true);
         }
     }
 }

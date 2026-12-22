@@ -76,9 +76,32 @@ Si le casque ne tient pas 72 FPS : occlusion culling d'abord (les murs pleins ca
 de la sonde de réflexion (`GlossyEnvironmentReflection` dans `RealisticFragment`, `Shaders/AbyssesRealistic.shader`),
 au moins pour les grandes surfaces (murs, sol, plafond).
 
+## Tri par module du 2026-12-22
+
+Constat : un étage compte 1 700 à 2 400 objets, et le casque dessinait les 4 modules à travers les murs.
+`ModuleVisibility` (`Scripts/Level/`) ne garde que ce que le joueur peut voir : son module, et ce qui passe par les hublots et les sas.
+L'occlusion culling d'Unity ne convient pas ici (4 étages en scènes additives au même endroit).
+
+Objets dans le champ de vision (95°), 336 points de vue par étage, cabines comprises :
+
+| Étage | Moyenne avant → après | Pire cas avant → après |
+|-------|----------------------|------------------------|
+| 1 — Habitat | 569 → **218** | 1 722 → **561** |
+| 2 — Labo | 699 → **302** | 2 085 → **858** |
+| 3 — Ballasts | 660 → **309** | 1 920 → **897** |
+| 4 — Cœur (tout vitré) | 523 → **389** | 1 493 → **1 018** |
+
+- **Rien ne disparaît à tort** : *Abysses → Vérifier le tri par module* rend chaque vue avec et sans tri et compare les images (0 vue différente sur 1 344 ; au pire 53 pixels sur 262 144, des boulons lointains). **À relancer après tout changement de murs ou d'ouvertures.**
+- Coût : un quart des objets testé à chaque image, aucune allocation.
+- Cabines fusionnées par matériau (une centaine de pièces chacune, dont 48 boulons, → une par matériau).
+- Rayon final : un seul cône à bords doux au lieu de 3 emboîtés (moins de transparence superposée). Ciel : un dôme opaque au lieu de 80 sphères.
+- Coût ajouté : une lumière d'appoint dans `Abysses/Realistic` (quelques opérations par pixel, aucune texture).
+
+Ce sont des objets comptés dans l'éditeur, **pas des FPS** : la mesure au casque (OVR Metrics Tool) reste à faire.
+
 ## Pistes si la mesure sur casque dépasse le budget
 
-1. **Occlusion culling** par étage : les modules sont séparés par des murs, gain probable important (chaque joueur ne voit que son module + les hublots).
+1. ~~Occlusion culling par étage~~ : remplacé par le tri par module (ci-dessus).
 2. Fusionner les petites pièces de murs (segments autour des hublots) en un seul mesh par mur.
 3. Réduire le plancton (nombre de particules) et la portée des lumières de cabine.
 4. Désactiver le rendu des 3 cabines qui ne sont pas celle du joueur local quand les portes sont fermées.

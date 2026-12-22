@@ -793,6 +793,118 @@ namespace Abysses.EditorTools
             return Mathf.Max(Mathf.Max(body * 5f, fin * 4f), tail);
         }
 
+        /// <summary>Diffuseur de plafonnier (émission) : tube clair au centre, verre strié, bords et bouts plus sombres.</summary>
+        internal static Color[] DiffuserPixels(int width, int height)
+        {
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float u = Mathf.Abs((x + 0.5f) / width * 2f - 1f), v = Mathf.Abs((y + 0.5f) / height * 2f - 1f);
+                float tube = 0.5f + 0.5f * Mathf.Exp(-u * u * 5f);
+                float ends = 1f - 0.45f * Mathf.SmoothStep(0f, 1f, (v - 0.75f) / 0.25f);
+                float ribs = 0.94f + 0.06f * Mathf.Sin((y + 0.5f) / height * Tau * 48f);
+                float k = tube * ends * ribs;
+                pixels[y * width + x] = new Color(k, k, k, 1f);
+            }
+            return pixels;
+        }
+
+        /// <summary>Liquide des cuves (émission) : clair au milieu, sombre au fond et en haut, traînées et bulles.</summary>
+        internal static Color[] TankPixels(int width, int height)
+        {
+            var random = new System.Random(77);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float u = (x + 0.5f) / width, v = (y + 0.5f) / height;
+                float glow = 0.3f + 0.6f * Mathf.Exp(-(v - 0.42f) * (v - 0.42f) * 9f);
+                float swirl = 0.07f * Mathf.Sin(Tau * (u * 2f + 0.35f * Mathf.Sin(v * 7f))) + 0.05f * Mathf.Sin(Tau * (u * 5f - v * 1.5f));
+                float k = Mathf.Clamp01(glow + swirl * glow);
+                pixels[y * width + x] = new Color(k * 0.92f, k, k * 0.96f, 1f);
+            }
+            for (int i = 0; i < 70; i++)
+            {
+                float cx = (float)random.NextDouble() * width, cy = (float)random.NextDouble() * height, radius = 0.8f + 2.4f * (float)random.NextDouble();
+                for (int y = Mathf.Max(0, (int)(cy - radius - 1)); y <= Mathf.Min(height - 1, (int)(cy + radius + 1)); y++)
+                for (int x = (int)(cx - radius - 1); x <= (int)(cx + radius + 1); x++)
+                {
+                    float d = new Vector2(x + 0.5f - cx, y + 0.5f - cy).magnitude / radius;
+                    if (d > 1f) continue;
+                    // Bulle : anneau clair, cœur transparent.
+                    int index = y * width + ((x % width) + width) % width;
+                    pixels[index] = Color.Lerp(pixels[index], Color.white, 0.15f + 0.45f * d * d);
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>Densité des nuages : bruit fractal raccordable, étalé sur toute la plage 0..1.</summary>
+        internal static Color[] CloudPixels(int size)
+        {
+            var random = new System.Random(2027);
+            var values = new float[size * size];
+            float amplitude = 1f, min = float.MaxValue, max = float.MinValue;
+            for (int cells = 4; cells <= 64; cells *= 2, amplitude *= 0.52f)
+            {
+                var lattice = new float[cells * cells];
+                for (int i = 0; i < lattice.Length; i++) lattice[i] = (float)random.NextDouble();
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float fx = x / (float)size * cells, fy = y / (float)size * cells;
+                    int ix = (int)fx, iy = (int)fy;
+                    float tx = Mathf.SmoothStep(0f, 1f, fx - ix), ty = Mathf.SmoothStep(0f, 1f, fy - iy);
+                    float At(int a, int b) => lattice[(b % cells) * cells + a % cells];
+                    values[y * size + x] += amplitude * Mathf.Lerp(Mathf.Lerp(At(ix, iy), At(ix + 1, iy), tx), Mathf.Lerp(At(ix, iy + 1), At(ix + 1, iy + 1), tx), ty);
+                }
+            }
+            foreach (float v in values) { min = Mathf.Min(min, v); max = Mathf.Max(max, v); }
+            var pixels = new Color[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                float k = (values[i] - min) / (max - min);
+                pixels[i] = new Color(k, k, k, 1f);
+            }
+            return pixels;
+        }
+
+        /// <summary>Forme d'interface (blanc + alpha lissé), importée en sprite 9 tranches. <paramref name="distance"/> : bord signé, en pixels, négatif à l'intérieur.</summary>
+        internal static Sprite UiSprite(string name, int size, int border, Func<float, float, float> distance)
+        {
+            string path = ArtDir + "/" + name + ".png";
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - distance(x + 0.5f, y + 0.5f)));
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spriteBorder = Vector4.one * border;
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            // Interface vue en VR, à distance variable : mipmaps, sinon les bords scintillent.
+            importer.mipmapEnabled = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        /// <summary>Distance signée à un carré arrondi centré, de <paramref name="size"/> pixels de côté.</summary>
+        internal static float RoundedBox(float x, float y, float size, float radius)
+        {
+            float qx = Mathf.Abs(x - size / 2f) - (size / 2f - 1f - radius), qy = Mathf.Abs(y - size / 2f) - (size / 2f - 1f - radius);
+            float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+        }
+
         internal static Texture2D Png(string name, Color[] pixels, int width, int height, bool linearGray, bool clamp, bool normalMap = false, int maxSize = 256)
         {
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);

@@ -57,6 +57,11 @@ namespace Abysses.EditorTools
                 // Fins de ligne normalisées : un clone Windows et un clone Mac donnent la même empreinte.
                 all.Append(file).Append('\n').Append(File.ReadAllText(file).Replace("\r\n", "\n")).Append('\n');
             }
+            // Objets réseau posés dans les scènes : leurs identifiants changent à chaque reconstruction. Deux APK du même code mais de
+            // scènes régénérées chacun de son côté se connecteraient puis se bloqueraient à l'arrivée sur un étage.
+            foreach (string scene in Directory.GetFiles("Assets/_Project/Scenes", "*.unity").Select(p => p.Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal))
+            foreach (string line in File.ReadLines(scene))
+                if (line.Contains("GlobalObjectIdHash:")) all.Append(line.Trim()).Append('\n');
             byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(all.ToString()));
             return BitConverter.ToString(digest, 0, 4).Replace("-", string.Empty);
         }

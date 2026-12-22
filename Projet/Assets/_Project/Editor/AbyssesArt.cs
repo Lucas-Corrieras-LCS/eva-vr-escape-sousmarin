@@ -211,6 +211,174 @@ namespace Abysses.EditorTools
             return mesh;
         }
 
+        // ================================================================== Cylindres et sphères adaptés à leur taille
+
+        static readonly System.Collections.Generic.Dictionary<string, Mesh> RoundCache = new System.Collections.Generic.Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// Remplaçant du cylindre d'Unity (rayon 0,5, hauteur 2, mêmes proportions : l'échelle des appelants ne change pas).
+        /// Le cylindre d'Unity a toujours 20 facettes : arêtes visibles sur une cuve ou un poteau, triangles gaspillés sur
+        /// un bouton. Ici le nombre de facettes suit le rayon réel, et les bords des grandes pièces sont arrondis
+        /// (2 cm max, rond dans le monde malgré une échelle non uniforme). Asset partagé par proportions voisines.
+        /// </summary>
+        public static Mesh SmoothCylinder(Vector3 scale)
+        {
+            float sx = Mathf.Abs(scale.x), sy = Mathf.Abs(scale.y), sz = Mathf.Abs(scale.z);
+            if (sx < 1e-4f || sy < 1e-4f || sz < 1e-4f) return null;
+            float radius = 0.5f * Mathf.Max(sx, sz), height = 2f * sy;
+            int segments = radius < 0.02f ? 10 : radius < 0.06f ? 16 : radius < 0.15f ? 24 : 36;
+            float bevel = radius < 0.02f ? 0f : Mathf.Min(Mathf.Clamp(radius * 0.15f, 0.003f, 0.02f), height * 0.2f);
+            float rb = bevel > 0f ? Quantize(bevel / Mathf.Min(sx, sz)) : 0f;
+            float vb = bevel > 0f ? Quantize(bevel / (2f * sy) * 2f) : 0f;
+            // Longue pièce (tuyau, poteau) : la texture d'usure se répète le long de l'axe au lieu de s'étirer.
+            float vTiles = height > 1.2f ? Mathf.Round(height * 2f) / 2f : 1f;
+            string name = string.Format(System.Globalization.CultureInfo.InvariantCulture, "Cyl_{0}_{1:0.000}_{2:0.000}_v{3:0.0}", segments, rb, vb, vTiles);
+            return CachedRound(name, () => CylinderMesh(segments, rb, vb, vTiles));
+        }
+
+        /// <summary>Remplaçant de la sphère d'Unity (768 triangles, même pour un boulon) : finesse selon la taille réelle.</summary>
+        public static Mesh SmoothSphere(Vector3 scale)
+        {
+            float radius = 0.5f * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+            if (radius < 1e-4f) return null;
+            int lon = radius < 0.025f ? 10 : radius < 0.1f ? 16 : radius < 0.4f ? 24 : 32;
+            int lat = lon / 2 + 1;
+            return CachedRound("Sph_" + lon + "x" + lat, () => SphereMesh(lon, lat));
+        }
+
+        static Mesh CachedRound(string name, System.Func<Mesh> build)
+        {
+            if (RoundCache.TryGetValue(name, out Mesh cached) && cached != null) return cached;
+            EnsureFolder(MeshDir + "/Round");
+            string path = MeshDir + "/Round/" + name + ".asset";
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                mesh = build();
+                mesh.name = name;
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            RoundCache[name] = mesh;
+            return mesh;
+        }
+
+        /// <summary>
+        /// Profil tourné autour de l'axe Y : centre du fond, (arrondi), flanc, (arrondi), centre du dessus.
+        /// Normales en espace objet = gradient de la forme unité ; Unity les corrige de l'échelle (inverse transposée),
+        /// donc l'arrondi, elliptique dans le maillage, est rond une fois l'objet mis à l'échelle.
+        /// </summary>
+        static Mesh CylinderMesh(int segments, float rb, float vb, float vTiles)
+        {
+            const float R = 0.5f;
+            var profile = new System.Collections.Generic.List<(float r, float y, float nr, float ny, bool hard)>();
+            profile.Add((0f, -1f, 0f, -1f, false));
+            if (rb > 0f)
+            {
+                for (int k = 0; k <= 3; k++)
+                {
+                    float a = k * Mathf.PI / 6f;
+                    profile.Add((R - rb + rb * Mathf.Sin(a), -1f + vb - vb * Mathf.Cos(a), Mathf.Sin(a) / rb, -Mathf.Cos(a) / vb, false));
+                }
+                for (int k = 3; k >= 0; k--)
+                {
+                    float a = k * Mathf.PI / 6f;
+                    profile.Add((R - rb + rb * Mathf.Sin(a), 1f - vb + vb * Mathf.Cos(a), Mathf.Sin(a) / rb, Mathf.Cos(a) / vb, false));
+                }
+            }
+            else
+            {
+                // Arêtes vives : sommets doublés (normale du couvercle, puis du flanc).
+                profile.Add((R, -1f, 0f, -1f, true));
+                profile.Add((R, -1f, 1f, 0f, false));
+                profile.Add((R, 1f, 1f, 0f, true));
+                profile.Add((R, 1f, 0f, 1f, false));
+            }
+            profile.Add((0f, 1f, 0f, 1f, false));
+
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            int ring = segments + 1;
+            for (int p = 0; p < profile.Count; p++)
+            {
+                var (r, y, nr, ny, _) = profile[p];
+                bool cap = Mathf.Abs(nr) < 1e-5f;
+                for (int i = 0; i <= segments; i++)
+                {
+                    float phi = i * Mathf.PI * 2f / segments;
+                    float c = Mathf.Cos(phi), s = Mathf.Sin(phi);
+                    vertices.Add(new Vector3(r * c, y, r * s));
+                    normals.Add(new Vector3(nr * c, ny, nr * s).normalized);
+                    uvs.Add(cap ? new Vector2(0.5f + r * c, 0.5f + r * s) : new Vector2((float)i / segments, (y + 1f) * 0.5f * vTiles));
+                }
+            }
+            for (int p = 0; p < profile.Count - 1; p++)
+            {
+                if (profile[p].hard) continue;
+                for (int i = 0; i < segments; i++)
+                {
+                    int a = p * ring + i, b = a + 1, c = a + ring, d = c + 1;
+                    AddOutward(triangles, vertices, normals, a, b, c);
+                    AddOutward(triangles, vertices, normals, b, d, c);
+                }
+            }
+            return Finish(vertices, normals, uvs, triangles);
+        }
+
+        static Mesh SphereMesh(int lon, int lat)
+        {
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            for (int j = 0; j < lat; j++)
+            {
+                float theta = j * Mathf.PI / (lat - 1);
+                for (int i = 0; i <= lon; i++)
+                {
+                    float phi = i * Mathf.PI * 2f / lon;
+                    var n = new Vector3(Mathf.Sin(theta) * Mathf.Cos(phi), -Mathf.Cos(theta), Mathf.Sin(theta) * Mathf.Sin(phi));
+                    vertices.Add(n * 0.5f);
+                    normals.Add(n);
+                    uvs.Add(new Vector2((float)i / lon, (float)j / (lat - 1)));
+                }
+            }
+            int ring = lon + 1;
+            for (int j = 0; j < lat - 1; j++)
+            for (int i = 0; i < lon; i++)
+            {
+                int a = j * ring + i, b = a + 1, c = a + ring, d = c + 1;
+                if (j > 0) AddOutward(triangles, vertices, normals, a, b, c);
+                if (j < lat - 2) AddOutward(triangles, vertices, normals, b, d, c);
+            }
+            return Finish(vertices, normals, uvs, triangles);
+        }
+
+        /// <summary>Ajoute le triangle dans le sens qui fait face à l'extérieur (convention Unity : produit vectoriel côté face).</summary>
+        static void AddOutward(System.Collections.Generic.List<int> triangles, System.Collections.Generic.List<Vector3> v,
+            System.Collections.Generic.List<Vector3> n, int a, int b, int c)
+        {
+            Vector3 face = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+            if (face.sqrMagnitude < 1e-12f) return;
+            if (Vector3.Dot(face, n[a] + n[b] + n[c]) >= 0f) triangles.AddRange(new[] { a, b, c });
+            else triangles.AddRange(new[] { a, c, b });
+        }
+
+        static Mesh Finish(System.Collections.Generic.List<Vector3> vertices, System.Collections.Generic.List<Vector3> normals,
+            System.Collections.Generic.List<Vector2> uvs, System.Collections.Generic.List<int> triangles)
+        {
+            var mesh = new Mesh();
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            Unwrapping.GenerateSecondaryUVSet(mesh);
+            return mesh;
+        }
+
         /// <summary>Objet utilisant un maillage du kit (cadre, anneau), sans collider.</summary>
         public static GameObject MeshObject(string name, Transform parent, Mesh mesh, Vector3 position, Quaternion rotation, Vector3 scale, Material material)
         {

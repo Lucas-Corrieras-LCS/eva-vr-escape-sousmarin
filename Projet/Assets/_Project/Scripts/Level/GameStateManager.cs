@@ -332,7 +332,10 @@ namespace Abysses.Level
             SceneEventProgressStatus status = NetworkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Additive);
             if (status != SceneEventProgressStatus.Started)
             {
-                Debug.LogError($"[Abysses] Chargement de {sceneName} impossible : {status}. Scène absente des Build Settings ?");
+                Debug.LogError($"[Abysses] Chargement de {sceneName} impossible : {status}. Scène absente des Build Settings ? Retour à la surface.");
+                // Sans étage, la partie restait figée en descente (le maître du jeu ne peut pas relancer pendant une
+                // descente) : seule issue, redémarrer l'appli sur chaque casque. On remonte plutôt l'équipe en surface.
+                yield return ReturnToSurface();
                 yield break;
             }
             yield return new WaitUntil(() => sceneEventDone);

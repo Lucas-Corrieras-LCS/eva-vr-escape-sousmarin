@@ -31,13 +31,15 @@ namespace Abysses.UI
 
         [Header("Hors ligne")]
         [SerializeField] GameObject offlineGroup;
-        [SerializeField] Button joinOnlineButton;
+        [Tooltip("« Jouer ensemble » : le même bouton pour tous, rejoint la partie du Wi-Fi ou la crée.")]
+        [SerializeField] Button playButton;
+        [SerializeField] TMP_Text playLabel;
         [SerializeField] Button hostLanButton;
-        [SerializeField] Button joinLanButton;
-        [Tooltip("Ouvre le pavé numérique pour rejoindre l'hôte par son adresse IP (si la recherche automatique échoue).")]
+        [SerializeField] Button joinOnlineButton;
+        [Tooltip("Ouvre le pavé numérique pour rejoindre l'hôte par son code (si la recherche automatique échoue).")]
         [SerializeField] Button joinIpButton;
 
-        [Header("Rejoindre par IP")]
+        [Header("Rejoindre par code")]
         [SerializeField] GameObject ipGroup;
         [SerializeField] TMP_Text ipText;
         [Tooltip("12 touches : 1 à 9, point, 0, effacer.")]
@@ -50,6 +52,9 @@ namespace Abysses.UI
         [SerializeField] Button startButton;
         [SerializeField] Button recenterButton;
         [SerializeField] Button leaveButton;
+        [Tooltip("Hôte local : code de la partie, en grand, à donner aux autres si leur casque ne la trouve pas.")]
+        [SerializeField] GameObject codeGroup;
+        [SerializeField] TMP_Text codeText;
 
         [Header("Réglages")]
         [SerializeField] Button languageButton;
@@ -57,6 +62,8 @@ namespace Abysses.UI
         [SerializeField] Button easyButton;
         [Tooltip("Classement des équipes, affiché à la fin.")]
         [SerializeField] TMP_Text leaderboardText;
+        [Tooltip("Version du jeu : deux casques qui affichent des versions différentes ne peuvent pas jouer ensemble.")]
+        [SerializeField] TMP_Text versionText;
 
         [Header("Placement")]
         [SerializeField, Min(0.3f)] float distance = 0.75f;
@@ -73,7 +80,6 @@ namespace Abysses.UI
         GamePhase lastPhase = GamePhase.Lobby;
         bool enteringIp;
         string ipEntry = string.Empty;
-        const string LastHostKey = "Abysses.LastHost";
         static readonly string[] IpKeyValues = { "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "<" };
 
         void Awake()
@@ -97,9 +103,9 @@ namespace Abysses.UI
         void Start()
         {
             connection = ConnectionManager.Instance;
-            joinOnlineButton.onClick.AddListener(connection.JoinOnline);
+            playButton.onClick.AddListener(connection.PlayLan);
             hostLanButton.onClick.AddListener(connection.HostLan);
-            joinLanButton.onClick.AddListener(connection.JoinLan);
+            joinOnlineButton.onClick.AddListener(connection.JoinOnline);
             if (joinIpButton != null) joinIpButton.onClick.AddListener(OpenIpPad);
             if (ipConfirmButton != null) ipConfirmButton.onClick.AddListener(ConfirmIp);
             if (ipCancelButton != null) ipCancelButton.onClick.AddListener(CloseIpPad);
@@ -199,15 +205,11 @@ namespace Abysses.UI
             connection.Leave();
         }
 
-        // ---------- Rejoindre par IP ----------
+        // ---------- Rejoindre par code ----------
 
         void OpenIpPad()
         {
-            // Même réseau que l'hôte : le début de l'adresse est le même que la nôtre. On garde la dernière adresse utilisée.
-            string own = LanDiscovery.LocalAddress();
-            string prefix = string.IsNullOrEmpty(own) ? string.Empty : own.Substring(0, own.LastIndexOf('.') + 1);
-            string last = PlayerPrefs.GetString(LastHostKey, string.Empty);
-            ipEntry = !string.IsNullOrEmpty(last) && last.StartsWith(prefix, System.StringComparison.Ordinal) ? last : prefix;
+            ipEntry = string.Empty;
             enteringIp = true;
             Refresh();
         }
@@ -227,11 +229,10 @@ namespace Abysses.UI
 
         void ConfirmIp()
         {
-            if (!System.Net.IPAddress.TryParse(ipEntry, out System.Net.IPAddress address) || ipEntry.Split('.').Length != 4) return;
-            PlayerPrefs.SetString(LastHostKey, ipEntry);
-            PlayerPrefs.Save();
+            string address = LanDiscovery.ExpandCode(ipEntry);
+            if (address == null) return;
             enteringIp = false;
-            connection.JoinDirect(address.ToString());
+            connection.JoinDirect(address);
         }
 
         bool Online => connection != null && connection.State == ConnectionState.Online;
@@ -259,9 +260,16 @@ namespace Abysses.UI
             if (connection.IsBusy) enteringIp = false;
             offlineGroup.SetActive(!connection.IsBusy && !enteringIp);
             if (ipGroup != null) ipGroup.SetActive(enteringIp);
-            if (ipText != null) ipText.text = ipEntry + "<color=#5FD3F0>_</color>";
-            if (ipConfirmButton != null)
-                ipConfirmButton.interactable = System.Net.IPAddress.TryParse(ipEntry, out _) && ipEntry.Split('.').Length == 4;
+            if (enteringIp)
+            {
+                if (ipText != null) ipText.text = ipEntry + "<color=#5FD3F0>_</color>";
+                if (ipConfirmButton != null) ipConfirmButton.interactable = LanDiscovery.ExpandCode(ipEntry) != null;
+            }
+            if (playLabel != null) playLabel.text = PlayLabel();
+            string code = connection.JoinCode;
+            if (codeGroup != null) codeGroup.SetActive(code.Length > 0 && phase == GamePhase.Lobby);
+            if (codeText != null) codeText.text = code;
+            if (versionText != null) versionText.text = "Version " + NetworkVersion.Value;
             // Pendant une recherche ou une connexion, le bouton « Annuler » reste disponible (avant : aucun bouton,
             // on restait bloqué jusqu'à la fin du délai).
             bool connecting = connection.State == ConnectionState.Connecting;
@@ -306,6 +314,28 @@ namespace Abysses.UI
             if (hintText != null) hintText.text = Hint(state, phase);
         }
 
+        /// <summary>Bouton principal : dit d'avance ce qu'il va faire (rejoindre la partie vue sur le Wi-Fi, ou lancer la recherche).</summary>
+        string PlayLabel()
+        {
+            string title, detail;
+            if (connection.HasNearbyGame)
+            {
+                LanHost game = connection.NearbyGame;
+                title = Loc.T("Rejoindre l'équipe", "Join the team");
+                detail = game.Players == 0
+                    ? Loc.T("Une partie est prête sur ce Wi-Fi.", "A game is ready on this Wi-Fi.")
+                    : game.Players == 1
+                        ? Loc.T("1 plongeur attend sur ce Wi-Fi.", "1 diver is waiting on this Wi-Fi.")
+                        : game.Players + Loc.T(" plongeurs attendent sur ce Wi-Fi.", " divers are waiting on this Wi-Fi.");
+            }
+            else
+            {
+                title = Loc.T("Jouer ensemble", "Play together");
+                detail = Loc.T("Même bouton pour toute l'équipe, sur le même Wi-Fi.", "Same button for the whole team, on the same Wi-Fi.");
+            }
+            return "<size=54><b>" + title + "</b></size>\n<size=28><color=#D5F3E4>" + detail + "</color></size>";
+        }
+
         static string PlayersLine(GameStateManager state)
         {
             int occupied = NetworkPlayer.OccupiedQuadrantMask();
@@ -316,13 +346,15 @@ namespace Abysses.UI
 
         string Hint(GameStateManager state, GamePhase phase)
         {
-            if (enteringIp) return Loc.T("Tape l'adresse affichée sur le menu du casque hôte, puis « Rejoindre ».",
-                "Type the address shown on the host headset's menu, then “Join”.");
-            if (!Online) return connection.IsBusy ? string.Empty : Loc.T("Un casque héberge, les autres rejoignent (2 plongeurs minimum).",
-                "One headset hosts, the others join (2 divers minimum).");
+            if (enteringIp) return Loc.T("Tape le code affiché sur le casque qui a créé la partie.",
+                "Type the code shown on the headset that created the game.");
+            if (!Online) return connection.State == ConnectionState.Offline ? Loc.T("De 2 à 4 plongeurs, un casque chacun.", "2 to 4 divers, one headset each.") : string.Empty;
             if (InGame) return Loc.T("Bouton MENU de la montre (ou Menu, manette gauche) pour fermer.", "Watch MENU button (or Menu on the left controller) to close.");
             if (phase == GamePhase.Finished) return Loc.T("Bravo ! « Nouvelle plongée » pour recommencer avec la même équipe.", "Well done! “New dive” to play again with the same team.");
 
+            if (connection.AloneTooLong)
+                return Loc.T("Personne ne trouve la partie ? Donne-leur le code ci-dessous. Si ça échoue, ce Wi-Fi isole les casques : passez tous sur un partage de connexion.",
+                    "Nobody finds the game? Give them the code below. If that fails, this Wi-Fi isolates headsets: all switch to a phone hotspot.");
             LocalRig rig = LocalRig.Instance;
             bool meReady = state != null && rig != null && PlayArea.IsValid(rig.Quadrant)
                 && (state.ReadyMask.Value & (1 << rig.Quadrant)) != 0;

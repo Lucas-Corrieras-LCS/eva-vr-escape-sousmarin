@@ -20,7 +20,8 @@ namespace Abysses.Network
     /// <summary>
     /// Point d'entrée réseau du jeu, appelé par le menu VR :
     /// - En ligne : Relay via Multiplayer Services, une seule action « Rejoindre » (crée ou rejoint la session nommée).
-    /// - Réseau local : hôte annoncé en broadcast UDP, les clients le trouvent seuls (aucune saisie d'IP en VR).
+    /// - Réseau local : un seul bouton pour tous, <see cref="PlayLan"/> (« Jouer ensemble »). Le casque cherche une partie,
+    ///   la rejoint s'il en trouve une, sinon il la crée. Deux casques qui créent en même temps se retrouvent seuls.
     /// - Solo : repli mono-joueur (même build, quadrant 0).
     /// - Spectateur : le pupitre du maître du jeu (PC) rejoint ou héberge sans avatar ni quadrant, même en cours de partie.
     /// - Reconnexion : un casque qui décroche en pleine partie se reconnecte seul et retrouve son quadrant.
@@ -52,6 +53,18 @@ namespace Abysses.Network
         const string PhaseOpen = "ouvert";
         const string PhaseClosed = "ferme";
         const byte NoQuadrant = 255;
+        /// <summary>
+        /// « Jouer ensemble » : durée de recherche avant de créer la partie, plus une part au hasard (deux casques qui
+        /// appuient ensemble ne créent pas leur partie au même instant).
+        /// </summary>
+        const float AutoSearchTime = 2.5f;
+        const float AutoSearchJitter = 1.5f;
+        /// <summary>« Jouer ensemble » : nouvelles recherches si la partie trouvée ne répond pas (hôte qui vient de partir).</summary>
+        const int AutoRetries = 2;
+        /// <summary>Une partie vue sur le réseau disparaît du menu si son hôte se tait plus longtemps que ça.</summary>
+        const float NearbyLifetime = 5f;
+        /// <summary>Hôte resté seul : au bout de ce délai, le menu explique quoi vérifier.</summary>
+        const float AloneHelpDelay = 25f;
         /// <summary>Refus volontaires de l'hôte : seuls motifs pour lesquels un casque ne retente pas sa connexion.</summary>
         const string ReasonFull = "Partie complète / Game full";
         const string ReasonStarted = "Plongée déjà commencée / Dive already started";
@@ -72,8 +85,18 @@ namespace Abysses.Network
         public ConnectionState State { get; private set; } = ConnectionState.Offline;
         public ConnectionMode Mode { get; private set; } = ConnectionMode.None;
         public string Status => Loc.T(statusFrench, statusEnglish);
-        string statusFrench = "Hors ligne — choisis un mode";
-        string statusEnglish = "Offline — pick a mode";
+        const string OfflineFrench = "Prêt à plonger";
+        const string OfflineEnglish = "Ready to dive";
+        string statusFrench = OfflineFrench;
+        string statusEnglish = OfflineEnglish;
+
+        /// <summary>Une partie du réseau local attend des plongeurs (vue par la recherche de fond du menu).</summary>
+        public bool HasNearbyGame => !IsBusy && nearbyUntil > Time.unscaledTime && nearby.Joinable;
+        public LanHost NearbyGame => nearby;
+        /// <summary>Hôte local : code à donner aux autres si la recherche automatique ne passe pas (vide sinon).</summary>
+        public string JoinCode => State == ConnectionState.Online && Mode == ConnectionMode.LanHost ? joinCode : string.Empty;
+        /// <summary>Hôte local sans personne depuis un moment : le réseau bloque peut-être les casques entre eux.</summary>
+        public bool AloneTooLong { get; private set; }
 
         /// <summary>Déclenché à chaque changement d'état (pour l'UI, pas de polling).</summary>
         public event Action StateChanged;
@@ -82,15 +105,26 @@ namespace Abysses.Network
         ISession session;
         float lanJoinDeadline;
         string lastAddress;
+        ushort lastPort;
         string lastSessionId;
         ConnectionMode lastMode;
         int lastQuadrant = -1;
         int reconnectsLeft;
         bool reconnecting;
         float onlineDeadline;
-        string ignoredHostFrench;
-        string ignoredHostEnglish;
+        LanHost ignoredHost;
+        bool hasIgnoredHost;
         string connectingAddress;
+        // Réseau local automatique.
+        LanHost nearby;
+        float nearbyUntil;
+        bool nearbyShown;
+        string joinCode = string.Empty;
+        bool automatic;
+        int autoRetriesLeft;
+        bool switching;
+        float aloneSince;
+        float nextDiscoveryRestart;
 
         void Awake()
         {
@@ -105,8 +139,8 @@ namespace Abysses.Network
             networkManager.OnClientConnectedCallback += OnClientConnected;
             networkManager.OnClientStopped += OnClientStopped;
             networkManager.OnClientDisconnectCallback += OnClientDisconnected;
-            lanDiscovery.HostFound += OnLanHostFound;
-            lanDiscovery.HostIgnored += OnLanHostIgnored;
+            lanDiscovery.HostSeen += OnLanHostSeen;
+            lanDiscovery.WatchRivals = () => automatic && Alone;
             lanDiscovery.SessionInfo = LanSessionInfo;
             LocalRig.QuadrantAssigned += OnQuadrantAssigned;
             GameStateManager.PhaseChanged += OnPhaseChanged;
@@ -125,11 +159,7 @@ namespace Abysses.Network
                 networkManager.OnClientStopped -= OnClientStopped;
                 networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
             }
-            if (lanDiscovery != null)
-            {
-                lanDiscovery.HostFound -= OnLanHostFound;
-                lanDiscovery.HostIgnored -= OnLanHostIgnored;
-            }
+            if (lanDiscovery != null) lanDiscovery.HostSeen -= OnLanHostSeen;
             LocalRig.QuadrantAssigned -= OnQuadrantAssigned;
             GameStateManager.PhaseChanged -= OnPhaseChanged;
         }
@@ -139,7 +169,7 @@ namespace Abysses.Network
         {
             GameStateManager state = GameStateManager.Instance;
             int players = NetworkPlayer.All.Count;
-            bool open = players < config.MaxPlayers && (state == null || state.Phase.Value == GamePhase.Lobby);
+            bool open = !switching && players < config.MaxPlayers && (state == null || state.Phase.Value == GamePhase.Lobby);
             return players + ":" + config.MaxPlayers + ":" + (open ? "1" : "0");
         }
 
@@ -176,6 +206,8 @@ namespace Abysses.Network
         public async void JoinOnline()
         {
             if (IsBusy) return;
+            lanDiscovery.Stop();
+            automatic = false;
             Mode = ConnectionMode.Online;
             SetState(ConnectionState.Connecting, "Connexion aux services Unity…", "Connecting to Unity services…");
             Exception last = null;
@@ -277,47 +309,115 @@ namespace Abysses.Network
             catch (Exception e) { Debug.LogWarning("[Abysses] Sortie de session : " + e.Message); }
         }
 
-        /// <summary>Héberge une partie sur le réseau local et l'annonce aux autres casques.</summary>
+        /// <summary>
+        /// « Jouer ensemble », le même bouton pour tout le monde : rejoint la partie locale qui attend, sinon la crée.
+        /// </summary>
+        public void PlayLan()
+        {
+            if (IsBusy) return;
+            StopReconnecting();
+            bool found = HasNearbyGame;
+            automatic = true;
+            autoRetriesLeft = AutoRetries;
+            if (found) ConnectTo(nearby.Address, nearby.Port);
+            else BeginSearch(AutoSearchTime + UnityEngine.Random.Range(0f, AutoSearchJitter));
+        }
+
+        /// <summary>Crée une partie sur le réseau local, sans chercher les autres (une deuxième équipe sur le même Wi-Fi).</summary>
         public void HostLan()
         {
             if (IsBusy) return;
-            Mode = ConnectionMode.LanHost;
-            SetState(ConnectionState.Connecting, "Création de la partie locale…", "Creating the local game…");
-            transport.SetConnectionData("127.0.0.1", config.LanPort, "0.0.0.0");
-            PreparePayload();
-            if (!networkManager.StartHost()) Fail("Impossible d'héberger la partie locale.", "Could not host the local game.");
+            StopReconnecting();
+            automatic = false;
+            StartLanHost();
         }
 
-        /// <summary>Cherche un hôte sur le réseau local puis s'y connecte automatiquement.</summary>
+        /// <summary>Test des parties créées en double : héberge comme « Jouer ensemble » quand il n'a trouvé personne.</summary>
+        public void HostLanAutomatically()
+        {
+            if (IsBusy) return;
+            automatic = true;
+            autoRetriesLeft = AutoRetries;
+            StartLanHost();
+        }
+
+        /// <summary>Port de jeu de cette machine quand elle héberge (tests à plusieurs instances sur un même Mac).</summary>
+        public ushort HostPort { get; set; }
+
+        void StartLanHost()
+        {
+            lanDiscovery.Stop();
+            Mode = ConnectionMode.LanHost;
+            SetState(ConnectionState.Connecting, "Création de la partie…", "Creating the game…");
+            transport.SetConnectionData("127.0.0.1", HostPort != 0 ? HostPort : config.LanPort, "0.0.0.0");
+            PreparePayload();
+            if (!networkManager.StartHost()) Fail("Impossible de créer la partie.\nRelancez le jeu sur ce casque.", "Could not create the game.\nRestart the game on this headset.");
+        }
+
+        /// <summary>Cherche un hôte sur le réseau local puis s'y connecte automatiquement (sans jamais en créer un).</summary>
         public void JoinLan()
         {
             if (IsBusy) return;
-            Mode = ConnectionMode.LanClient;
-            SetState(ConnectionState.Connecting, "Recherche d'une partie locale…", "Looking for a local game…");
-            lanJoinDeadline = Time.unscaledTime + config.LanJoinTimeout;
-            ignoredHostFrench = ignoredHostEnglish = null;
-            lanDiscovery.StartListening(config.LanDiscoveryPort);
-            if (!lanDiscovery.IsActive) Fail("Réseau local indisponible.", "Local network unavailable.");
+            automatic = false;
+            BeginSearch(config.LanJoinTimeout);
         }
 
-        /// <summary>Rejoint directement une adresse connue (tests multijoueur dans l'éditeur, secours si la découverte LAN est bloquée).</summary>
+        void BeginSearch(float duration)
+        {
+            Mode = ConnectionMode.LanClient;
+            SetState(ConnectionState.Connecting, "Recherche de l'équipe…", "Looking for the team…");
+            lanJoinDeadline = Time.unscaledTime + duration;
+            hasIgnoredHost = false;
+            lanDiscovery.StartListening(config.LanDiscoveryPort);
+            // Sans écoute possible, « Jouer ensemble » crée quand même la partie (les autres la rejoignent par son code).
+            if (!lanDiscovery.IsActive && !automatic) Fail("Réseau local indisponible.\nLe Wi-Fi du casque est-il activé ?", "Local network unavailable.\nIs the headset's Wi-Fi on?");
+        }
+
+        /// <summary>Rejoint directement une adresse connue (code tapé dans le menu, pupitre, tests).</summary>
         public void JoinDirect(string address)
         {
             if (IsBusy) return;
+            automatic = false;
+            ConnectTo(address, config.LanPort);
+        }
+
+        void ConnectTo(string address, ushort port)
+        {
+            lanDiscovery.Stop();
             Mode = ConnectionMode.LanClient;
-            SetState(ConnectionState.Connecting, "Connexion à " + address + "…", "Connecting to " + address + "…");
-            lanJoinDeadline = Time.unscaledTime + config.LanJoinTimeout;
+            SetState(ConnectionState.Connecting, "Partie trouvée, connexion…", "Game found, connecting…");
             lastAddress = address;
+            lastPort = port;
             connectingAddress = address;
-            transport.SetConnectionData(address, config.LanPort);
+            transport.SetConnectionData(address, port);
             PreparePayload();
             if (!networkManager.StartClient()) Fail("Connexion à " + address + " impossible.", "Could not connect to " + address + ".");
+        }
+
+        /// <summary>
+        /// Deux parties créées en même temps : celle-ci, encore vide, se ferme et rejoint l'autre. Le joueur n'a rien à faire.
+        /// </summary>
+        IEnumerator SwitchTo(LanHost host)
+        {
+            switching = true;
+            Debug.Log("[Abysses] Deux parties créées en même temps : on rejoint celle de " + host.Address + ":" + host.Port);
+            lanDiscovery.Stop();
+            SetState(ConnectionState.Connecting, "Équipe trouvée, on la rejoint…", "Team found, joining…");
+            networkManager.Shutdown();
+            while (networkManager.IsListening || networkManager.ShutdownInProgress) yield return null;
+            yield return null;
+            switching = false;
+            // Annulé entre-temps (bouton « Annuler »).
+            if (State != ConnectionState.Connecting || Mode != ConnectionMode.LanHost) yield break;
+            ConnectTo(host.Address, host.Port);
         }
 
         /// <summary>Repli mono-joueur : hôte local sans annonce.</summary>
         public void PlaySolo()
         {
             if (IsBusy) return;
+            lanDiscovery.Stop();
+            automatic = false;
             Mode = ConnectionMode.Solo;
             SetState(ConnectionState.Connecting, "Lancement en solo…", "Starting solo…");
             transport.SetConnectionData("127.0.0.1", config.LanPort, "127.0.0.1");
@@ -329,8 +429,9 @@ namespace Abysses.Network
         public async void Leave()
         {
             StopReconnecting();
+            automatic = false;
             Mode = ConnectionMode.None;
-            SetState(ConnectionState.Offline, "Hors ligne — choisis un mode", "Offline — pick a mode");
+            SetState(ConnectionState.Offline, OfflineFrench, OfflineEnglish);
             lanDiscovery.Stop();
 
             LeaveSessionQuietly();
@@ -377,9 +478,10 @@ namespace Abysses.Network
         {
             // Les clients gardent la scène Station déjà chargée et ne chargent que les étages en additif.
             networkManager.SceneManager.SetClientSynchronizationMode(LoadSceneMode.Additive);
-            if (Mode == ConnectionMode.LanHost)
-                lanDiscovery.StartBroadcasting(config.LanDiscoveryPort, config.LanPort);
+            if (Mode == ConnectionMode.LanHost) Announce();
         }
+
+        void Announce() => lanDiscovery.StartBroadcasting(config.LanDiscoveryPort, HostPort != 0 ? HostPort : config.LanPort, automatic);
 
         void OnClientDisconnected(ulong clientId)
         {
@@ -399,11 +501,15 @@ namespace Abysses.Network
             else if (Mode == ConnectionMode.Solo) SetState(ConnectionState.Online, "Partie solo", "Solo game");
             else if (networkManager.IsHost && Mode == ConnectionMode.LanHost)
             {
-                // L'adresse permet de rejoindre à la main (pupitre « Rejoindre l'IP ») si la découverte automatique est bloquée.
-                string ip = string.Join(" / ", LanDiscovery.LocalAddresses());
-                SetState(ConnectionState.Online, "Partie créée — en attente de l'équipe\nAdresse : " + ip, "Game created — waiting for the team\nAddress: " + ip);
+                joinCode = LanDiscovery.LocalCode();
+                aloneSince = Time.unscaledTime;
+                AloneTooLong = false;
+                bool diving = automatic && hasIgnoredHost && ignoredHost.SameVersion;
+                // Une autre équipe plonge déjà sur ce Wi-Fi : le dire, sinon un retardataire croirait l'avoir rejointe.
+                SetState(ConnectionState.Online, diving ? "Nouvelle partie créée\n(une autre équipe plonge déjà)" : "Partie créée, l'équipe peut rejoindre",
+                    diving ? "New game created\n(another team is already diving)" : "Game created, the team can join");
             }
-            else if (networkManager.IsHost) SetState(ConnectionState.Online, "Partie créée — en attente de l'équipe", "Game created — waiting for the team");
+            else if (networkManager.IsHost) SetState(ConnectionState.Online, "Partie créée, l'équipe peut rejoindre", "Game created, the team can join");
             else SetState(ConnectionState.Online, "Équipe rejointe", "Team joined");
         }
 
@@ -416,6 +522,8 @@ namespace Abysses.Network
                 gameMasters.Clear();
                 preferredQuadrants.Clear();
             }
+            // Bascule vers l'autre partie créée en même temps : SwitchTo enchaîne lui-même sur la connexion.
+            if (switching) return;
             // Arrêt volontaire (Leave) : l'état est déjà Offline.
             if (State == ConnectionState.Offline) return;
             bool wasOnline = State == ConnectionState.Online;
@@ -450,10 +558,16 @@ namespace Abysses.Network
             }
             if (!refused && !wasOnline && stoppedMode == ConnectionMode.LanClient && !string.IsNullOrEmpty(unreachable))
             {
-                // Jamais connecté : l'hôte a été vu (ou son adresse tapée) mais ne répond pas sur le port de jeu.
+                // « Jouer ensemble » : l'hôte trouvé est peut-être parti entre-temps, on recommence la recherche.
+                if (automatic && autoRetriesLeft-- > 0)
+                {
+                    StartCoroutine(SearchAgain());
+                    return;
+                }
+                // Jamais connecté : l'hôte a été vu (ou son code tapé) mais ne répond pas sur le port de jeu.
                 SetState(ConnectionState.Failed,
-                    "L'hôte " + unreachable + " ne répond pas.\nVérifiez qu'il a bien choisi « Héberger » et qu'il est sur le même Wi-Fi\n(les Wi-Fi d'école isolent les casques : prenez un partage de connexion).",
-                    "The host " + unreachable + " is not answering.\nCheck that it pressed “Host” and is on the same Wi-Fi\n(school Wi-Fi isolates headsets: use a phone hotspot).");
+                    "Le casque " + unreachable + " ne répond pas.\nA-t-il créé la partie ? Est-il sur le même Wi-Fi ?",
+                    "Headset " + unreachable + " is not answering.\nDid it create the game? Is it on the same Wi-Fi?");
                 return;
             }
             bool mismatch = !refused && !string.IsNullOrEmpty(reason) && reason.IndexOf("config", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -482,12 +596,24 @@ namespace Abysses.Network
             }
         }
 
+        /// <summary>Netcode doit avoir fini de s'arrêter avant une nouvelle connexion (on est dans son rappel d'arrêt).</summary>
+        IEnumerator SearchAgain()
+        {
+            Mode = ConnectionMode.LanClient;
+            SetState(ConnectionState.Connecting, "Recherche de l'équipe…", "Looking for the team…");
+            lanJoinDeadline = float.MaxValue;
+            while (networkManager.IsListening || networkManager.ShutdownInProgress) yield return null;
+            yield return null;
+            if (State != ConnectionState.Connecting || Mode != ConnectionMode.LanClient) yield break;
+            BeginSearch(AutoSearchTime + UnityEngine.Random.Range(0f, AutoSearchJitter));
+        }
+
         IEnumerator Reconnect()
         {
             yield return new WaitForSecondsRealtime(ReconnectDelay);
             if (!reconnecting || State != ConnectionState.Failed) yield break;
             if (lastMode == ConnectionMode.Online) JoinOnline();
-            else if (!string.IsNullOrEmpty(lastAddress)) JoinDirect(lastAddress);
+            else if (!string.IsNullOrEmpty(lastAddress)) ConnectTo(lastAddress, lastPort);
             else StopReconnecting();
         }
 
@@ -497,29 +623,87 @@ namespace Abysses.Network
             reconnectsLeft = 0;
         }
 
-        void OnLanHostFound(string address, ushort port)
+        /// <summary>Hôte local en surface, sans aucun autre casque ni pupitre connecté.</summary>
+        bool Alone => Mode == ConnectionMode.LanHost && State == ConnectionState.Online && !switching && networkManager.IsServer
+            && networkManager.ConnectedClientsIds.Count <= 1
+            && (GameStateManager.Instance == null || GameStateManager.Instance.Phase.Value == GamePhase.Lobby);
+
+        void OnLanHostSeen(LanHost host)
         {
-            if (Mode != ConnectionMode.LanClient || State != ConnectionState.Connecting) return;
-            lanDiscovery.Stop();
-            SetState(ConnectionState.Connecting, "Partie trouvée, connexion…", "Game found, connecting…");
-            lastAddress = address;
-            connectingAddress = address;
-            transport.SetConnectionData(address, port);
-            PreparePayload();
-            if (!networkManager.StartClient()) Fail("Connexion à la partie locale impossible.", "Could not join the local game.");
+            // Hôte automatique encore seul : on s'efface devant une équipe déjà formée ou, à égalité, devant le plus petit rang
+            // (les deux casques font la même comparaison : un seul des deux bascule).
+            if (Mode == ConnectionMode.LanHost)
+            {
+                if (automatic && Alone && host.Joinable
+                    && (host.Players > 1 || string.CompareOrdinal(host.Rank, lanDiscovery.Rank) < 0))
+                    StartCoroutine(SwitchTo(host));
+                return;
+            }
+            // Recherche demandée par le joueur.
+            if (Mode == ConnectionMode.LanClient && State == ConnectionState.Connecting && !networkManager.IsClient)
+            {
+                if (host.Joinable) ConnectTo(host.Address, host.Port);
+                else
+                {
+                    // On continue de chercher ; le motif ne sert que si personne d'autre n'est trouvé.
+                    if (!hasIgnoredHost) Debug.Log("[Abysses] Hôte ignoré : " + host.Address + " (version " + host.Version + ", " + host.Players + "/" + host.Max + ")");
+                    ignoredHost = host;
+                    hasIgnoredHost = true;
+                }
+                return;
+            }
+            // Recherche de fond, menu ouvert : la partie qui attend s'affiche sur le bouton.
+            if (IsBusy || reconnecting || !host.Joinable) return;
+            bool changed = !nearbyShown || nearby.Address != host.Address || nearby.Players != host.Players;
+            // Deux parties sur le réseau : on garde celle qui est affichée tant qu'elle répond.
+            if (nearbyShown && nearby.Address != host.Address && nearbyUntil > Time.unscaledTime) return;
+            nearby = host;
+            nearbyUntil = Time.unscaledTime + NearbyLifetime;
+            nearbyShown = true;
+            if (changed) StateChanged?.Invoke();
         }
 
-        void OnLanHostIgnored(string address, string french, string english)
+        /// <summary>Casque ressorti de veille ou Wi-Fi changé dans les réglages : adresses et code recalculés.</summary>
+        void OnApplicationFocus(bool focus)
         {
-            if (Mode != ConnectionMode.LanClient || State != ConnectionState.Connecting) return;
-            // On continue de chercher un autre hôte ; le motif ne s'affiche que si personne d'autre n'est trouvé.
-            if (ignoredHostFrench == null) Debug.Log("[Abysses] Hôte ignoré : " + french);
-            ignoredHostFrench = french;
-            ignoredHostEnglish = english;
+            if (!focus || lanDiscovery == null) return;
+            lanDiscovery.RefreshNetwork();
+            if (string.IsNullOrEmpty(JoinCode)) return;
+            joinCode = LanDiscovery.LocalCode();
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Découverte toujours en marche quand elle sert : recherche de fond tant qu'on est au menu, annonce tant qu'on héberge
+        /// (un socket coupé par la mise en veille du casque rendait la partie introuvable jusqu'à la fin).
+        /// </summary>
+        void KeepDiscoveryAlive()
+        {
+            if (nearbyShown && nearbyUntil <= Time.unscaledTime)
+            {
+                nearbyShown = false;
+                StateChanged?.Invoke();
+            }
+            if (lanDiscovery.IsActive || switching || reconnecting || Time.unscaledTime < nextDiscoveryRestart) return;
+            nextDiscoveryRestart = Time.unscaledTime + 3f;
+            if (Mode == ConnectionMode.LanHost && State == ConnectionState.Online) Announce();
+            else if (!IsBusy) lanDiscovery.StartListening(config.LanDiscoveryPort, true);
+        }
+
+        void WatchLoneliness()
+        {
+            if (Mode != ConnectionMode.LanHost || State != ConnectionState.Online) return;
+            if (!Alone) aloneSince = Time.unscaledTime;
+            bool tooLong = Time.unscaledTime - aloneSince > AloneHelpDelay;
+            if (tooLong == AloneTooLong) return;
+            AloneTooLong = tooLong;
+            StateChanged?.Invoke();
         }
 
         void Update()
         {
+            KeepDiscoveryAlive();
+            WatchLoneliness();
             // En ligne : session obtenue mais le relais ne répond pas (hôte parti sans fermer la session, réseau coupé).
             if (Mode == ConnectionMode.Online && State == ConnectionState.Connecting && onlineDeadline > 0f && Time.unscaledTime > onlineDeadline)
             {
@@ -534,13 +718,26 @@ namespace Abysses.Network
             if (Time.unscaledTime > lanJoinDeadline)
             {
                 lanDiscovery.Stop();
-                if (ignoredHostFrench != null)
+                // Version différente : créer une partie à part laisserait les deux casques attendre pour rien.
+                if (hasIgnoredHost && !ignoredHost.SameVersion)
                 {
-                    Fail(ignoredHostFrench, ignoredHostEnglish);
+                    Fail("Partie trouvée, mais avec une autre version du jeu.\nInstallez le même APK sur tous les casques.",
+                        "Game found, but with another version.\nInstall the same APK on every headset.");
                     return;
                 }
-                Fail("Aucune partie trouvée sur le réseau local.\nL'hôte a-t-il choisi « Héberger » ? Même Wi-Fi ? Les réseaux d'école (eduroam)\nisolent les casques : utilisez un partage de connexion.",
-                    "No game found on the local network.\nDid the host press “Host”? Same Wi-Fi? School networks (eduroam)\nisolate headsets: use a phone hotspot.");
+                if (automatic)
+                {
+                    StartLanHost();
+                    return;
+                }
+                if (hasIgnoredHost)
+                {
+                    bool full = ignoredHost.Players >= ignoredHost.Max;
+                    Fail(full ? "La partie est complète (" + ignoredHost.Players + "/" + ignoredHost.Max + ")." : "La plongée a déjà commencé.",
+                        full ? "The game is full (" + ignoredHost.Players + "/" + ignoredHost.Max + ")." : "The dive has already started.");
+                    return;
+                }
+                Fail("Aucune partie trouvée.\nTous les casques sont-ils sur le même Wi-Fi ?", "No game found.\nAre all headsets on the same Wi-Fi?");
             }
         }
 

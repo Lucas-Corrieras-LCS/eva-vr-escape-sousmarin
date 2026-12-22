@@ -50,12 +50,12 @@ namespace Abysses.Level
         [SerializeField] AbyssPalette surfacePalette = new AbyssPalette
         {
             low = new Color(0.85f, 0.88f, 0.9f), high = new Color(1f, 1f, 1f), rim = new Color(1f, 0.95f, 0.85f),
-            rimStrength = 0.25f, grain = 0.7f, gradientRange = new Vector2(0.3f, 2.4f), rimPower = 3f,
+            rimStrength = 0.25f, grain = 0.7f, gradientRange = new Vector2(0.3f, 2.4f), rimPower = 3f, fill = new Color(0.34f, 0.38f, 0.42f),
         };
         [SerializeField] AbyssPalette underwaterPalette = new AbyssPalette
         {
             low = new Color(0.55f, 0.68f, 0.75f), high = new Color(0.85f, 0.95f, 1f), rim = new Color(0.4f, 0.9f, 1f),
-            rimStrength = 0.6f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f,
+            rimStrength = 0.6f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f, fill = new Color(0.26f, 0.36f, 0.4f),
         };
 
         [Header("Plongée")]

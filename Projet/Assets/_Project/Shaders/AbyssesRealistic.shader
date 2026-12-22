@@ -121,6 +121,9 @@ Shader "Abysses/Realistic"
 
             #define BUMP_SCALE_NOT_SUPPORTED 1
 
+            // Lumière d'appoint de l'étage (AbyssPalette.fill, posée par AbyssStyle) : hors CBUFFER, commune à tous les matériaux.
+            half4 _AbyssFill;
+
             #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitForwardPass.hlsl"
 
@@ -155,6 +158,11 @@ Shader "Abysses/Realistic"
                 InitializeBakedGIData(input, inputData);
 
                 half4 color = UniversalFragmentBlinnPhong(inputData, surfaceData);
+
+                // Lumière d'appoint : un peu plus sur ce qui regarde vers le haut. Sans elle, les zones que la lightmap laisse à zéro
+                // tombaient au noir complet (illisible, et pire encore sur l'écran LCD du Quest 2). Renforcée sur les plongeurs,
+                // qui gardent ainsi du volume dans le noir au lieu d'un aplat de couleur émissive.
+                color.rgb += surfaceData.albedo * _AbyssFill.rgb * ((0.7h + 0.3h * inputData.normalWS.y) * (1.0h + 2.5h * _SpecColor.a));
 
                 // Reflets de l'environnement (sonde de réflexion), Fresnel de Schlick simplifié comme dans le Lit d'URP.
                 half3 n = inputData.normalWS;

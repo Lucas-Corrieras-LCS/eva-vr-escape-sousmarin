@@ -13,6 +13,8 @@ namespace Abysses.Network
     ///   une instance portant le tag « Client » rejoint l'hôte sur cette machine (avec relances) ;
     /// - dans un build de test (ligne de commande) : <c>-abysses-join 127.0.0.1</c> rejoint une adresse,
     ///   <c>-abysses-join-lan</c> cherche l'hôte par la découverte réseau local (comme « Rejoindre (réseau local) » au casque),
+    ///   <c>-abysses-play</c> appuie sur « Jouer ensemble » (rejoint, sinon crée), <c>-abysses-host-auto 7778</c> crée la partie
+    ///   sans chercher, sur un autre port (deux casques qui créent en même temps, simulés sur un seul Mac),
     ///   <c>-abysses-join-online</c> cherche l'équipe en ligne (comme « En ligne (Internet) »),
     ///   <c>-abysses-player</c> force un plongeur sur un PC sans casque (sinon le pupitre s'active),
     ///   <c>-abysses-spectator</c> rejoint comme pupitre (sans avatar), <c>-abysses-gm-hint</c> fait demander
@@ -33,6 +35,8 @@ namespace Abysses.Network
         bool requestHints;
         bool joinLan;
         bool joinOnline;
+        bool play;
+        bool hostAutomatically;
         int attempts;
         float nextAttempt;
         float nextHint;
@@ -45,6 +49,12 @@ namespace Abysses.Network
                 if (args[i] == "-abysses-join" && i + 1 < args.Length) joinAddress = args[i + 1];
                 else if (args[i] == "-abysses-join-lan") joinLan = true;
                 else if (args[i] == "-abysses-join-online") joinOnline = true;
+                else if (args[i] == "-abysses-play") play = true;
+                else if (args[i] == "-abysses-host-auto" && i + 1 < args.Length && ushort.TryParse(args[i + 1], out ushort port))
+                {
+                    hostAutomatically = true;
+                    connection.HostPort = port;
+                }
                 else if (args[i] == "-abysses-spectator") connection.Spectator = true;
                 else if (args[i] == "-abysses-gm-hint") requestHints = true;
                 // Clients de test lancés en arrière-plan : aucun son.
@@ -58,7 +68,7 @@ namespace Abysses.Network
                 if (tags[i] == ClientTag) joinAddress = "127.0.0.1";
             }
 #endif
-            enabled = asHost || joinAddress != null || joinLan || joinOnline;
+            enabled = asHost || joinAddress != null || joinLan || joinOnline || play || hostAutomatically;
             nextAttempt = Time.unscaledTime + (asHost ? 0.5f : 3f);
         }
 
@@ -81,6 +91,8 @@ namespace Abysses.Network
             }
 
             if (asHost) connection.HostLan();
+            else if (play) connection.PlayLan();
+            else if (hostAutomatically) connection.HostLanAutomatically();
             else if (joinLan) connection.JoinLan();
             else if (joinOnline) connection.JoinOnline();
             else connection.JoinDirect(joinAddress);

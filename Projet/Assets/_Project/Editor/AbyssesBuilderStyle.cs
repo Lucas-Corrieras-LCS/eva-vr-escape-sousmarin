@@ -31,16 +31,16 @@ namespace Abysses.EditorTools
         {
             // Étage 1 — Habitat : bleu-vert profond, contours cyan.
             new AbyssPalette { low = new Color(0.55f, 0.63f, 0.72f), high = new Color(0.8f, 0.88f, 0.95f), rim = new Color(0.3f, 0.85f, 1f),
-                rimStrength = 0.55f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
+                rimStrength = 0.55f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f, fill = new Color(0.31f, 0.36f, 0.42f) },
             // Étage 2 — Laboratoires : rouge sourd, contours orangés.
             new AbyssPalette { low = new Color(0.6f, 0.47f, 0.46f), high = new Color(0.85f, 0.76f, 0.74f), rim = new Color(1f, 0.42f, 0.28f),
-                rimStrength = 0.45f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
+                rimStrength = 0.45f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f, fill = new Color(0.4f, 0.34f, 0.33f) },
             // Étage 3 — Ballasts : vert d'eau, contours turquoise.
             new AbyssPalette { low = new Color(0.5f, 0.63f, 0.64f), high = new Color(0.8f, 0.9f, 0.88f), rim = new Color(0.3f, 1f, 0.82f),
-                rimStrength = 0.5f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f },
+                rimStrength = 0.5f, grain = 0.7f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 3f, fill = new Color(0.31f, 0.38f, 0.39f) },
             // Étage 4 — Cœur : presque noir, bioluminescence violette et cyan.
             new AbyssPalette { low = new Color(0.42f, 0.38f, 0.62f), high = new Color(0.72f, 0.75f, 0.94f), rim = new Color(0.75f, 0.35f, 1f),
-                rimStrength = 0.65f, grain = 0.65f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 2.6f },
+                rimStrength = 0.65f, grain = 0.65f, gradientRange = new Vector2(0.8f, 1.9f), rimPower = 2.6f, fill = new Color(0.31f, 0.36f, 0.45f) },
         };
 
         static readonly Color[] ShaftColors =
@@ -94,6 +94,7 @@ namespace Abysses.EditorTools
             // Décor : aplats doux et sombres (contour discret), accents de couleur francs sur les objets (contour marqué).
             Stylize(m.Hull, new Color(0.32f, 0.4f, 0.48f), 0.2f);
             Stylize(m.HullDark, new Color(0.12f, 0.15f, 0.2f), 0.25f);
+            Stylize(m.CabinHull, new Color(0.32f, 0.4f, 0.48f), 0.2f);
             Stylize(m.Ceiling, new Color(0.16f, 0.2f, 0.26f), 0.1f);
             Stylize(m.Floor, new Color(0.2f, 0.26f, 0.32f), 0.1f);
             Stylize(m.HullLab, new Color(0.46f, 0.42f, 0.4f), 0.2f);
@@ -117,7 +118,8 @@ namespace Abysses.EditorTools
             {
                 Stylize(m.AvatarPaint[i], QuadrantColors[i], 1f);
                 m.AvatarPaint[i].EnableKeyword("_EMISSION");
-                m.AvatarPaint[i].SetColor("_EmissionColor", QuadrantColors[i] * 0.55f);
+                // Une simple veilleuse : la forme vient de la lumière d'appoint du shader (à 0,38, tout le scaphandre était un aplat).
+                m.AvatarPaint[i].SetColor("_EmissionColor", QuadrantColors[i] * 0.1f);
                 EditorUtility.SetDirty(m.AvatarPaint[i]);
             }
             // Surface : îles, rochers, phare dans le même style doux (aplats, contour lumineux chaud).
@@ -128,8 +130,8 @@ namespace Abysses.EditorTools
             Stylize(palmTrunk, new Color(0.48f, 0.34f, 0.22f), 0.5f);
             Stylize(whitePaint, new Color(0.92f, 0.92f, 0.9f), 0.5f);
 
-            // Visière éclairée de l'intérieur : on devine le plongeur dans le noir.
-            styleVisor = Lit("M_VisorGlow", new Color(0.02f, 0.05f, 0.07f), 0f, 0.9f, new Color(0.2f, 0.65f, 0.75f) * 0.4f);
+            // Visière en verre sombre, à peine éclairée de l'intérieur : ce sont les reflets qui la font lire.
+            styleVisor = Lit("M_VisorGlow", new Color(0.02f, 0.05f, 0.07f), 0f, 0.9f, new Color(0.2f, 0.65f, 0.75f) * 0.07f);
             // Faisceau de la lampe frontale (additif, très léger), visible par les coéquipiers.
             // Shader dédié : le faisceau s'estompe sur ses bords et disparaît à moins d'un mètre de l'œil (voir AbyssesBeam.shader).
             styleBeam = GetOrCreate("M_HeadlampBeam", "Abysses/Beam");
@@ -169,6 +171,7 @@ namespace Abysses.EditorTools
             p.FindPropertyRelative("grain").floatValue = palette.grain;
             p.FindPropertyRelative("gradientRange").vector2Value = palette.gradientRange;
             p.FindPropertyRelative("rimPower").floatValue = palette.rimPower;
+            p.FindPropertyRelative("fill").colorValue = palette.fill;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Halos « faux bloom » retirés : des quads tournés vers la tête qui « nagent » en stéréo et faisaient dessin animé.
