@@ -1817,6 +1817,9 @@ namespace Abysses.EditorTools
             fso.FindProperty("sunShaft").objectReferenceValue = shaftRenderer;
             // Trois couches additives : alpha par couche réduit pour garder l'intensité au centre (≈ ancien 0,35 × 2 faces).
             fso.FindProperty("sunShaftColor").colorValue = new Color(0.75f, 0.92f, 1f, 0.13f);
+            SerializedProperty steps = fso.FindProperty("steps");
+            steps.arraySize = AbyssesContent.FinaleSteps.Length;
+            for (int i = 0; i < steps.arraySize; i++) steps.GetArrayElementAtIndex(i).floatValue = AbyssesContent.FinaleSteps[i];
             fso.ApplyModifiedPropertiesWithoutUndo();
 
             BuildProbes(root, modules);

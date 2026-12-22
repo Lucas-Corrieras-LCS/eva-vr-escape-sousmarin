@@ -372,15 +372,27 @@ namespace Abysses.EditorTools
             return sweep * 0.5f + Chime(t, 1.2f, 523.25f, 0.6f) + Chime(t, 1.2f, 783.99f, 0.6f) * 0.7f;
         }
 
+        /// <summary>Instants des trois paliers de la remontée (s), partagés avec FloorFinale : son et lumière restent calés.</summary>
+        internal static readonly float[] FinaleSteps = { 0.8f, 2.3f, 3.8f };
+
         static float Finale(float t, float d, System.Random r)
         {
             if (t == 0f) finaleBubbles = BubbleStarts(51, 120, d, 300f, 1500f, out finaleFreqs);
-            // Grand accord majeur qui s'ouvre (la lumière revient) + bulles.
-            float k = Mathf.SmoothStep(0f, 1f, t / (d * 0.6f)) * (t > d * 0.8f ? Mathf.Clamp01((d - t) / (d * 0.2f)) : 1f);
-            float pad = 0f;
-            for (int i = 0; i < FinaleNotes.Length; i++)
-                pad += Mathf.Sin(Tau * FinaleNotes[i] * t + 0.3f * Mathf.Sin(Tau * 0.2f * t + i)) / (1f + i * 0.4f);
-            return pad * k * 0.5f + BubbleField(t, finaleBubbles, finaleFreqs) * 0.2f;
+            // Trois paliers : à chacun, un choc sourd de coque (la station se libère) et l'accord s'enrichit de deux notes,
+            // jusqu'au grand accord majeur. Puis tout s'éteint doucement avec les bulles.
+            float tail = t > d * 0.8f ? Mathf.Clamp01((d - t) / (d * 0.2f)) : 1f;
+            float pad = 0f, boom = 0f;
+            for (int s = 0; s < FinaleSteps.Length; s++)
+            {
+                float since = t - FinaleSteps[s];
+                if (since < 0f) continue;
+                boom += Mathf.Sin(Tau * (48f - s * 4f) * since) * Mathf.Exp(-since * 5f) * Mathf.Min(1f, since * 60f);
+                float grow = Mathf.Clamp01(since * 2.5f);
+                for (int i = s * 2; i < Mathf.Min(s * 2 + 2, FinaleNotes.Length); i++)
+                    pad += grow * Mathf.Sin(Tau * FinaleNotes[i] * t + 0.3f * Mathf.Sin(Tau * 0.2f * t + i)) / (1f + i * 0.4f);
+            }
+            float rumble = t < FinaleSteps[0] ? Mathf.Sin(Tau * 38f * t) * (t / FinaleSteps[0]) * 0.25f : 0f;
+            return (pad * 0.5f + boom * 0.7f + rumble) * tail + BubbleField(t, finaleBubbles, finaleFreqs) * 0.2f;
         }
 
         // ---------- Ambiance de coque, fuites, électricité, interface

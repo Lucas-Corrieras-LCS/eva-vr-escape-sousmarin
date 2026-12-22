@@ -1,11 +1,13 @@
 using System.Collections;
 using UnityEngine;
+using Abysses.Player;
 
 namespace Abysses.Level
 {
     /// <summary>
     /// Fin de partie (étage 3) : la station remonte, la lumière de la surface revient.
-    /// Fondu du brouillard vers un bleu clair, faisceau de lumière venu d'en haut, bulles.
+    /// La lumière revient en trois paliers calés sur les chocs du son final (la station se libère par à-coups) :
+    /// à chaque palier, éclair bref, vibration des manettes, puis brouillard, ambiance et faisceau montent d'un cran.
     /// </summary>
     public class FloorFinale : MonoBehaviour
     {
@@ -20,6 +22,10 @@ namespace Abysses.Level
         [Tooltip("Rayon de lumière visible (cône additif), révélé en fondu avec le faisceau.")]
         [SerializeField] Renderer sunShaft;
         [SerializeField] Color sunShaftColor = new Color(0.75f, 0.92f, 1f, 0.35f);
+        [Tooltip("Instants des paliers (s), les mêmes que les chocs du son final.")]
+        [SerializeField] float[] steps = { 0.8f, 2.3f, 3.8f };
+        [Tooltip("Surcroît de lumière à l'instant d'un palier, qui retombe en une demi-seconde.")]
+        [SerializeField, Range(0f, 1f)] float flash = 0.35f;
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -58,17 +64,28 @@ namespace Abysses.Level
                 sunShaft.enabled = true;
             }
 
-            for (float t = 0f; t < 1f; t += Time.deltaTime / duration)
+            int reached = 0;
+            for (float time = 0f; time < duration; time += Time.deltaTime)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t);
+                // Niveau visé : un tiers de plus à chaque palier atteint, approché en douceur ; éclair à l'instant du palier.
+                while (reached < steps.Length && time >= steps[reached])
+                {
+                    reached++;
+                    LocalRig.Pulse(0.35f + 0.2f * reached, 0.18f);
+                }
+                float target = steps.Length > 0 ? reached / (float)steps.Length : Mathf.Clamp01(time / duration);
+                float since = reached > 0 ? time - steps[reached - 1] : 99f;
+                float k = Mathf.Lerp(target - 1f / Mathf.Max(1, steps.Length), target, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / 0.6f)));
+                k = Mathf.Max(0f, k);
+                float burst = k + flash * Mathf.Exp(-since * 6f) * (reached > 0 ? 1f : 0f);
                 RenderSettings.fogColor = Color.Lerp(fogFrom, surfaceFog, k);
                 RenderSettings.fogDensity = Mathf.Lerp(densityFrom, surfaceFogDensity, k);
-                RenderSettings.ambientLight = Color.Lerp(ambientFrom, surfaceAmbient, k);
+                RenderSettings.ambientLight = Color.Lerp(ambientFrom, surfaceAmbient, burst);
                 if (main != null) main.backgroundColor = RenderSettings.fogColor;
-                if (sunbeam != null) sunbeam.intensity = k * sunbeamIntensity;
+                if (sunbeam != null) sunbeam.intensity = burst * sunbeamIntensity;
                 if (sunShaft != null)
                 {
-                    shaftBlock.SetColor(BaseColorId, sunShaftColor * k);
+                    shaftBlock.SetColor(BaseColorId, sunShaftColor * burst);
                     sunShaft.SetPropertyBlock(shaftBlock);
                 }
                 yield return null;
